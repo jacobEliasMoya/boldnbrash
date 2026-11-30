@@ -6,7 +6,6 @@ import {
   experienceRoleTravel,
 } from '../../src/components/organisms/experienceTimeline'
 import {
-  getWorkOpeningTiming,
   heroWalkOutEnd,
   skillTitleEnd,
   sceneDuration,
@@ -15,7 +14,6 @@ import {
   skillSegments,
   projectStops,
   experienceStart,
-  workIntroCopyTiming,
   workIntroPillStart,
   workIntroSettle,
   workProjectTravel,
@@ -66,7 +64,6 @@ test('Work categories dock with the liquid and return to their project slot', as
   const lateTurn = skillStart + from + (to - from) * 0.46
   const second = page.locator('.skills-category-pill').nth(1)
   const first = page.locator('.skills-category-pill').first()
-  const intro = page.locator('ul.skills-browser > li[data-wheel-static]:first-child')
   const outgoingCard = page.locator(`#${projectStops[0].id}`)
   const incomingCard = page.locator(`#${projectStops[nextProject].id}`)
   const readSlide = (card = outgoingCard) =>
@@ -96,8 +93,6 @@ test('Work categories dock with the liquid and return to their project slot', as
   )
   await expect(first).toHaveAttribute('data-work-docked', '')
   await expect(first).toHaveCSS('visibility', 'visible')
-  await expect(intro).toHaveCSS('opacity', '1')
-  const introBounds = await intro.boundingBox()
 
   await moveToBoundary(page, midEntry)
   await expect(second).toHaveAttribute('data-work-docked', '')
@@ -154,10 +149,7 @@ test('Work categories dock with the liquid and return to their project slot', as
   await expect(second).toHaveAttribute('data-active', '')
   await expect(second).not.toHaveAttribute('data-work-entering')
   await expect.poll(outgoingTilt).toBeGreaterThan(0.3)
-  await expect(intro).toHaveCSS('transform', 'none')
-  await expect(intro).toHaveCSS('opacity', '1')
-  expect(await intro.boundingBox()).toEqual(introBounds)
-  expect((await second.boundingBox())!.x).toBeCloseTo(introBounds!.x, 1)
+
   const settledScale = await readScale()
   expect(settledScale.x).toBeCloseTo(attachedScale.x, 3)
   expect(settledScale.y).toBeCloseTo(attachedScale.y, 3)
@@ -214,10 +206,6 @@ test('desktop Work project enters from the left and reverses', async ({ page }) 
   const entry = skillStart + workProjectTravel * 0.25
   await moveToBoundary(page, entry)
   await expect(card).toHaveAttribute('data-project-entering', '')
-  await expect(page.locator('.skills-browser [data-wheel-static]')).toHaveCSS(
-    'visibility',
-    'hidden',
-  )
   const measurements = await page.evaluate(async () => {
     const original = Element.prototype.getBoundingClientRect
     const cards = new Set<string>()
@@ -269,46 +257,8 @@ test('mobile Work project enters from the left and reverses', async ({ page }) =
     target.dispatchEvent(event)
   })
 
-  const { copyStart, projectStart } = getWorkOpeningTiming(true)
-  const copyPosition = skillStart + copyStart
-  const intro = page.locator('.skills-browser [data-wheel-static]')
-  const heading = intro.locator('h3').first()
-  const paragraph = intro.locator('p').first()
-  const { headingEnd, paragraphStart, end } = workIntroCopyTiming
-  const headingMid = copyPosition + headingEnd * 0.4
-  const dropState = (element: typeof heading) =>
-    element.locator('[data-scroll-drop]').evaluateAll((units) => {
-      const styles = units.map((unit) => getComputedStyle(unit))
-      const visible = styles.filter((style) => style.visibility === 'visible')
-
-      return {
-        allVisible: visible.length === styles.length,
-        anyVisible: visible.length > 0,
-        moving: visible.some((style) => style.transform !== 'none'),
-        solidInk: styles.every((style) => style.opacity === '1'),
-      }
-    })
-  const falling = { allVisible: false, anyVisible: true, moving: true, solidInk: true }
-  const landed = { allVisible: true, anyVisible: true, moving: false, solidInk: true }
-
-  await moveToBoundary(page, headingMid)
-  await expect.poll(() => dropState(heading)).toEqual(falling)
-  await expect.poll(async () => (await dropState(paragraph)).anyVisible).toBe(false)
-  await expect(card).toBeHidden()
-
-  await moveToBoundary(page, copyPosition + (headingEnd + paragraphStart) / 2)
-  await expect.poll(() => dropState(heading)).toEqual(landed)
-  await expect.poll(async () => (await dropState(paragraph)).anyVisible).toBe(false)
-
-  await moveToBoundary(page, copyPosition + paragraphStart + (end - paragraphStart) * 0.4)
-  await expect.poll(() => dropState(heading)).toEqual(landed)
-  await expect.poll(() => dropState(paragraph)).toEqual(falling)
-  await expect(card).toBeHidden()
-
-  const entry = skillStart + projectStart + workProjectTravel * 0.25
+  const entry = skillStart + workProjectTravel * 0.25
   await moveToBoundary(page, entry)
-  await expect(intro).toHaveCSS('opacity', '1')
-  await expect.poll(() => dropState(paragraph)).toEqual(landed)
   await expect(page.locator('.skills-browser .skills-category-pill').first()).toBeHidden()
 
   // Sample the card after the spring reaches the browser's rounded scroll position.
@@ -347,9 +297,7 @@ test('mobile Work project enters from the left and reverses', async ({ page }) =
   await moveToBoundary(page, entry)
   await expect.poll(async () => (await card.boundingBox())!.x).toBeCloseTo(entering.x, 0)
 
-  await moveToBoundary(page, headingMid)
-  await expect.poll(() => dropState(heading)).toEqual(falling)
-  await expect.poll(async () => (await dropState(paragraph)).anyVisible).toBe(false)
+  await moveToBoundary(page, skillStart)
   await expect(card).toBeHidden()
 })
 
@@ -867,9 +815,7 @@ test('continued momentum finishes one reveal without skipping the next page', as
   ).toBeLessThan(sceneStops[2] - 1)
 })
 
-test('a short mobile drag reveals the intro, project, and pill in order and reverses', async ({
-  page,
-}) => {
+test('a short mobile drag reveals the project and pill in order and reverses', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() =>
     window.dispatchEvent(new CustomEvent('portfolio:select-scene', { detail: 1 })),
@@ -912,27 +858,12 @@ test('a short mobile drag reveals the intro, project, and pill in order and reve
         order.push(name)
       }
 
-      const intro = document.querySelector('.skills-browser .skills-wheel-intro')!
-      const heading = intro.querySelector('h3')!
-      const paragraph = intro.querySelector('p')!
       const expires = performance.now() + 6500
-
-      const readDrop = (element: Element, name: string) => {
-        const units = [...element.querySelectorAll('[data-scroll-drop]')].map((unit) =>
-          getComputedStyle(unit),
-        )
-
-        if (units.some((style) => style.visibility === 'visible')) record(name)
-        if (units.every((style) => style.visibility === 'visible' && style.transform === 'none'))
-          record(name + ' settled')
-      }
 
       while (!('category' in times) && performance.now() < expires) {
         await new Promise(requestAnimationFrame)
         const card = document.getElementById(firstProject)
 
-        readDrop(heading, 'heading')
-        readDrop(paragraph, 'paragraph')
         if (card?.hasAttribute('data-project-entering')) record('project')
         if (document.querySelector('.skills-category-pill[data-work-entering]')) record('category')
       }
@@ -941,34 +872,20 @@ test('a short mobile drag reveals the intro, project, and pill in order and reve
     }, projectStops[0].id),
     drag(1),
   ])
-  expect(entrance.order).toEqual([
-    'heading',
-    'heading settled',
-    'paragraph',
-    'paragraph settled',
-    'project',
-    'category',
-  ])
-  expect(entrance.times['paragraph settled'] - entrance.times.heading).toBeLessThan(1450)
+  expect(entrance.order).toEqual(['project', 'category'])
   await expect.poll(progress).toBeCloseTo(skillStart + workIntroSettle, 2)
   const wheel = page.locator('ul.skills-browser')
-  const intro = wheel.locator(':scope > li[data-wheel-static]:first-child')
   await expect(wheel.locator(':scope > :not(li)')).toHaveCount(0)
   await expect(page.locator('.skills-project-caption')).toHaveCount(0)
-  await expect(intro).toHaveCSS('opacity', '1')
-  await expect(intro).toHaveCSS('transform', 'none')
   const first = wheel.locator('.skills-category-pill').first()
   const headerBounds = (await page.locator('.site-header').boundingBox())!
-  const introBounds = (await intro.boundingBox())!
   const projectBounds = (await page.locator('.skills-projects').boundingBox())!
   const pillBounds = (await first.boundingBox())!
-  expect(introBounds.y - (headerBounds.y + headerBounds.height)).toBeGreaterThanOrEqual(24)
-  expect(projectBounds.y - (introBounds.y + introBounds.height)).toBeGreaterThanOrEqual(12)
+  expect(projectBounds.y - (headerBounds.y + headerBounds.height)).toBeGreaterThanOrEqual(24)
   expect(pillBounds.y - (projectBounds.y + projectBounds.height)).toBeGreaterThanOrEqual(12)
-  expect(introBounds.x).toBeCloseTo(pillBounds.x, 1)
   await page.screenshot({ path: test.info().outputPath('work-opening-mobile.png') })
   await page.locator(`#${projectStops[0].id}`).getByRole('button').click({ trial: true })
   await drag(-1)
   await expect.poll(async () => Math.abs((await progress()) - skillTitleEnd)).toBeLessThan(0.01)
-  await expect(intro).toHaveCSS('visibility', 'hidden')
+  await expect(first).toHaveCSS('visibility', 'hidden')
 })

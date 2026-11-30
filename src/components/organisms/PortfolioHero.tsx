@@ -11,6 +11,7 @@ import { WordEmphasis } from '@/components/atoms/WordEmphasis'
 import { motion, useReducedMotion } from 'motion/react'
 import { useIntroReady } from '@/hooks/useIntroReady'
 import { useClientReady } from '@/hooks/useClientReady'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 function subscribeMobile(onChange: () => void) {
@@ -25,6 +26,7 @@ const entrance = { opacity: 0, y: 10 }
 const entered = { opacity: 1, y: 0 }
 const heroParticlesEnabled = false
 const headline = ['Plan It.', 'Build It.', 'Launch It'] as const
+const description = 'I turn thoughtful design into accessible interfaces and reusable systems.'
 
 function entranceTransition(delay: number, reduceMotion: boolean | null) {
   return {
@@ -70,6 +72,44 @@ function AnimatedLetters({
 }
 
 export function PortfolioHero() {
+  if (animationsEnabled) return <AnimatedHero />
+
+  return (
+    <div className="hero-scene scene-content">
+      <div className="hero-copy">
+        <p className="eyebrow hero-greeting">
+          Hi, I’m <span className="name-pill">Jake</span>
+        </p>
+        <h1 aria-label={`${headline.join(' ')}.`}>
+          {headline.slice(0, -1).map((text) => (
+            <span key={text} className="hero-line">
+              {text}{' '}
+            </span>
+          ))}
+          <span className="hero-line">
+            {headline[2]}
+            <a
+              className="hero-period"
+              href="#skills"
+              aria-label="Explore selected projects and skills"
+            >
+              <span className="hero-period-glyph hero-letter" aria-hidden="true">
+                .
+              </span>
+              <span data-portal="skills" aria-hidden="true" />
+            </a>
+          </span>
+        </h1>
+        <p className="hero-description w-full">{description}</p>
+      </div>
+      <div className="hero-mark" aria-hidden="true">
+        <div className="hero-mark-spacer" />
+      </div>
+    </div>
+  )
+}
+
+function AnimatedHero() {
   const reduceMotion = useReducedMotion()
   const loaderReady = useIntroReady()
   const clientReady = useClientReady()
@@ -165,10 +205,7 @@ export function PortfolioHero() {
           animate={clientReady ? (introReady ? entered : entrance) : undefined}
           transition={entranceTransition(2.18, reduceMotion)}
         >
-          <WordEmphasis
-            text="I turn thoughtful design into accessible interfaces and reusable systems."
-            progress={paragraphProgress}
-          />
+          <WordEmphasis text={description} progress={paragraphProgress} />
         </motion.p>
       </div>
       <div className="hero-mark">

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import Script from 'next/script'
 import type { ReactNode } from 'react'
 import { mobileLoaderAtlas, mobileSpriteQueries } from '@/components/atoms/spriteAssets'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 import { portfolioDescription, portfolioTitle, siteUrl } from './siteMetadata'
 import './styles.css'
 
@@ -45,21 +46,27 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const fontSource = font ? `url('/fonts/${font[0]}') format('${font[1]}')` : null
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-animations={animationsEnabled ? undefined : 'off'}
+      suppressHydrationWarning
+    >
       <head>
-        <link
-          rel="preload"
-          as="image"
-          fetchPriority="low"
-          href={mobileLoaderAtlas.src}
-          media={mobileSpriteQueries
-            .map((query) => `${query} and (prefers-reduced-motion: no-preference)`)
-            .join(', ')}
-        />
+        {animationsEnabled && (
+          <link
+            rel="preload"
+            as="image"
+            fetchPriority="low"
+            href={mobileLoaderAtlas.src}
+            media={mobileSpriteQueries
+              .map((query) => `${query} and (prefers-reduced-motion: no-preference)`)
+              .join(', ')}
+          />
+        )}
         <script
           dangerouslySetInnerHTML={{
             // Hosting comments can introduce head whitespace that React treats as unexpected HTML.
-            __html: `for(const node of document.head.childNodes){if(node.nodeType===3&&!node.textContent.trim())node.remove()}document.documentElement.dataset.js='';try{document.documentElement.dataset.theme=localStorage.getItem('portfolio-theme')==='dark'?'dark':'light'}catch{};window.addEventListener('storage',function(e){if(e.key==='portfolio-theme'){document.documentElement.dataset.theme=e.newValue==='dark'?'dark':'light';window.dispatchEvent(new Event('portfolio:theme'))}})`,
+            __html: `for(const node of document.head.childNodes){if(node.nodeType===3&&!node.textContent.trim())node.remove()}${animationsEnabled ? "document.documentElement.dataset.js='';" : ''}try{document.documentElement.dataset.theme=localStorage.getItem('portfolio-theme')==='dark'?'dark':'light'}catch{};window.addEventListener('storage',function(e){if(e.key==='portfolio-theme'){document.documentElement.dataset.theme=e.newValue==='dark'?'dark':'light';window.dispatchEvent(new Event('portfolio:theme'))}})`,
           }}
         />
         {fontSource && (

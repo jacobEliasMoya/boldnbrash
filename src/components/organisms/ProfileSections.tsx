@@ -3,8 +3,8 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { IntroDropText } from '@/components/atoms/IntroDropText'
 import { TechnologyIcons } from '@/components/atoms/TechnologyIcon'
-import { WordEmphasis } from '@/components/atoms/WordEmphasis'
-import { aboutTitleFillPortion, clamp, getAboutParagraphProgress } from './skillsTimeline'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
+import { clamp } from './skillsTimeline'
 import { ExperienceMotion } from './ExperienceMotion'
 import {
   experienceRoles,
@@ -13,10 +13,12 @@ import {
   type ExperienceDock,
 } from './experienceTimeline'
 
-function AboutIntroduction({ enhanced }: { enhanced: boolean }) {
+function AboutIntroduction() {
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {
+    if (!animationsEnabled) return
+
     const update = (event: Event) => setProgress((event as CustomEvent<number>).detail)
 
     window.addEventListener('portfolio:about-intro', update)
@@ -24,12 +26,10 @@ function AboutIntroduction({ enhanced }: { enhanced: boolean }) {
     return () => window.removeEventListener('portfolio:about-intro', update)
   }, [])
 
-  // Fill both title lines before scroll starts revealing the paragraph.
   const fill = (line: number) =>
     ({
-      '--title-fill': `${clamp(progress / (aboutTitleFillPortion / 2) - line) * 100}%`,
+      '--title-fill': `${clamp(progress * 2 - line) * 100}%`,
     }) as CSSProperties
-  const paragraph = getAboutParagraphProgress(progress)
 
   return (
     <div className="about-introduction skills-heading">
@@ -48,16 +48,6 @@ function AboutIntroduction({ enhanced }: { enhanced: boolean }) {
           </a>
         </span>
       </h2>
-      <div className="skills-intro-slot">
-        <p className="skills-intro">
-          <WordEmphasis
-            text="Hey, I’m Jacob. I’m a software engineer in Southern California. I like taking things apart to see how they work, then putting my own spin on them. I want the things I make to be useful and a little fun to figure out."
-            progress={paragraph}
-            enabled={enhanced}
-            scrollReveal
-          />
-        </p>
-      </div>
     </div>
   )
 }
@@ -336,7 +326,7 @@ export function ProfileSections() {
 
   return (
     <div className="about-pages">
-      <AboutIntroduction enhanced={enhanced} />
+      <AboutIntroduction />
       <div className="about-reveal intro-period-reveal">
         <div ref={root} id="about-profile" className="experience" tabIndex={-1}>
           <h2 ref={heading} className="experience-heading">

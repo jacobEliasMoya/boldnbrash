@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   experienceStart,
-  getWorkOpeningTiming,
   sceneDuration,
   skillStart,
   projectStops,
@@ -59,9 +58,6 @@ for (const width of [320, 390, 440, 1440]) {
         Object.defineProperty(event, 'touches', { value: [{ clientX: 190, clientY: 480 }] })
         element.dispatchEvent(event)
       })
-      const { copyStart, copyEnd, projectStart } = getWorkOpeningTiming(width <= 900)
-      await seek(page, skillStart + (copyStart + copyEnd) / 2)
-      await shot('03-intro-copy')
       await seek(
         page,
         skillStart + workIntroPillStart + (workIntroSettle - workIntroPillStart) * 0.43,
@@ -72,7 +68,7 @@ for (const width of [320, 390, 440, 1440]) {
         ['release', 0.76],
         ['recoil', 0.86],
       ] as const) {
-        await seek(page, skillStart + projectStart + workProjectTravel * phase)
+        await seek(page, skillStart + workProjectTravel * phase)
         await shot(`04-project-${name}`)
       }
       await seek(page, skillStart + projectStops[0].position + 0.04)

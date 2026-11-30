@@ -24,6 +24,17 @@ After you click the `Deploy` button above, you'll want to have standalone copy o
 
 That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
 
+#### Portfolio animations
+
+With `NEXT_PUBLIC_ENABLE_ANIMATIONS=false` or unset, the portfolio keeps its scroll-driven
+scenes, circular openings, and liquid transitions while skipping the animated loader,
+sprite playback, text motion, and decorative fills. Set the flag to `true` in `.env.local`
+to restore those effects. Restart the development server after changing the flag.
+For production, set it before building and redeploy the new build.
+
+Playwright's animation tests start a server with the flag enabled. If they reuse an
+already-running server, start that server with the flag enabled too.
+
 #### Docker (Optional)
 
 If you prefer to use Docker for local development instead of a local MongoDB instance, the provided docker-compose.yml file can be used.

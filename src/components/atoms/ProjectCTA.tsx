@@ -4,6 +4,7 @@ import { DotIcon } from '@/components/atoms/dot-icons/DotIcon'
 import { playDotClick } from './dot-icons/dotMotion'
 import { useEffect, useRef } from 'react'
 import { openLiquidCurve } from './liquidContour'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 import {
   motion,
   useAnimationControls,
@@ -13,15 +14,43 @@ import {
   useTransform,
 } from 'motion/react'
 
-export function ProjectCTA({
-  title,
-  description,
-  onOpen,
-}: {
+type ProjectCTAProps = {
   title: string
   description: string
   onOpen: (trigger: HTMLButtonElement) => void
-}) {
+}
+
+function ProjectBandCopy({ title, description }: Pick<ProjectCTAProps, 'title' | 'description'>) {
+  return (
+    <span className="skill-project-band-copy">
+      <span className="skill-project-title">{title}</span>{' '}
+      <span className="skill-project-information">{description}</span>
+    </span>
+  )
+}
+
+export function ProjectCTA({ title, description, onOpen }: ProjectCTAProps) {
+  if (animationsEnabled) {
+    return <AnimatedProjectCTA title={title} description={description} onOpen={onOpen} />
+  }
+
+  return (
+    <button
+      type="button"
+      className="skill-project-band"
+      aria-haspopup="dialog"
+      aria-label={`Read project - ${title} ${description}`}
+      onClick={(event) => onOpen(event.currentTarget)}
+    >
+      <ProjectBandCopy title={title} description={description} />
+      <span className="skill-project-band-arrow" aria-hidden="true">
+        <DotIcon />
+      </span>
+    </button>
+  )
+}
+
+function AnimatedProjectCTA({ title, description, onOpen }: ProjectCTAProps) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const size = useMotionValue({ width: 1000, height: 200 })
   const viewBox = useTransform(size, ({ width, height }) => `0 0 ${width} ${height}`)
@@ -132,10 +161,7 @@ export function ProjectCTA({
       >
         <motion.path d={path} />
       </motion.svg>
-      <span className="skill-project-band-copy">
-        <span className="skill-project-title">{title}</span>{' '}
-        <span className="skill-project-information">{description}</span>
-      </span>
+      <ProjectBandCopy title={title} description={description} />
       <span className="skill-project-band-arrow" aria-hidden="true">
         <DotIcon controls={arrowControls} />
       </span>

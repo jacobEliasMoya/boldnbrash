@@ -1,11 +1,11 @@
 'use client'
 
-import { IntroDropText, ScrollDropText } from '@/components/atoms/IntroDropText'
+import { IntroDropText } from '@/components/atoms/IntroDropText'
 
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 import {
   cancelFrame,
-  cubicBezier,
   easeOut,
   frame,
   motion,
@@ -22,11 +22,6 @@ import { ProjectCTA } from '@/components/atoms/ProjectCTA'
 import { ProjectDialog } from './ProjectDialog'
 import { WorkPillMotion } from './ExperienceMotion'
 import {
-  WorkCopyMotionPreview,
-  WorkCopyPreviewText,
-  type WorkCopyPreset,
-} from './WorkCopyMotionPreview'
-import {
   pillWheelDepth,
   pillWheelOpacity,
   pillWheelRotation,
@@ -42,13 +37,10 @@ import { useWorkPillEntrance } from '@/hooks/useWorkPillEntrance'
 import {
   clamp,
   getSkillFrame,
-  getWorkOpeningTiming,
   projectStops,
   skills,
   skillPeriodStartPortion,
   skillSegments,
-  skillTravel,
-  workIntroCopyTiming,
   workProjectId,
 } from './skillsTimeline'
 
@@ -60,8 +52,6 @@ type CategoryTitleSweep = { stop: number; fill: number; complete: boolean }
 const titleSweepPeak = 0.2
 const titleSweepEnd = 0.3
 const workStopTolerance = 0.003
-const copyEase = cubicBezier(0.36, 0.1, 0.64, 0.9)
-const copyTurnStart = 0.22
 
 type WheelBounds = {
   upperClearance: number
@@ -138,6 +128,8 @@ function SkillCategoryPill({
   const skill = skills[index]
   const pose = useSkillWheelPose(index, ringPosition, radius, compact, bounds)
   const titleFill = useTransform(() => {
+    if (!animationsEnabled) return '0%'
+
     const { stop, fill } = categoryTitleSweep.get()
     const turn = Math.abs(index - ringPosition.get())
 
@@ -178,7 +170,7 @@ function SkillCategoryPill({
         <div className="skills-category-copy">
           <TechnologyIcons technologies={skill.technologies} className="skills-technologies" />
           <h3>
-            {animated ? (
+            {animated && animationsEnabled ? (
               <motion.span
                 className="skills-title-fill skills-category-title-fill"
                 style={{ '--title-fill': titleFill } as MotionStyle}
@@ -255,120 +247,6 @@ function SkillProject({
   )
 }
 
-function SkillsWheelCopy({
-  index,
-  active,
-  copyPosition,
-  openingTitle,
-  openingDescription,
-  preset,
-}: {
-  index: number
-  active: boolean
-  copyPosition: MotionValue<number>
-  openingTitle: MotionValue<number>
-  openingDescription: MotionValue<number>
-  preset: WorkCopyPreset
-}) {
-  const { title, description } = skills[index].copy
-
-  const { coverage, y } = useTransform(
-    copyPosition,
-    [index - 0.5, index, index + 0.5],
-    { coverage: [0, 1, 0], y: [-12, 0, -12] },
-    { ease: copyEase },
-  )
-  // The pill handoff uses a hard edge so the title and description retain solid ink.
-  const clipPath = useTransform(coverage, (value) =>
-    value === 1 ? 'none' : `inset(${(1 - value) * 100}% 0 0)`,
-  )
-  const heading =
-    index === 0 ? <ScrollDropText text={title} progress={openingTitle} by="letter" /> : title
-  const summary =
-    index === 0 ? (
-      <ScrollDropText text={description} progress={openingDescription} by="word" />
-    ) : (
-      description
-    )
-
-  if (preset !== 'current') {
-    const preview = { active, index, position: copyPosition, preset }
-
-    return (
-      <div className="skills-wheel-copy">
-        <WorkCopyPreviewText as="h3" label={title} {...preview}>
-          {heading}
-        </WorkCopyPreviewText>
-        <WorkCopyPreviewText as="p" {...preview}>
-          {summary}
-        </WorkCopyPreviewText>
-      </div>
-    )
-  }
-
-  return (
-    <div className="skills-wheel-copy">
-      <motion.h3
-        className="skills-wheel-title"
-        aria-hidden={!active}
-        aria-label={title}
-        style={{ clipPath, y }}
-      >
-        {heading}
-      </motion.h3>
-      <motion.p className="skills-wheel-description" aria-hidden={!active} style={{ clipPath, y }}>
-        {summary}
-      </motion.p>
-    </div>
-  )
-}
-
-function SkillsWheelIntro({
-  compact,
-  copyPosition,
-  preset,
-}: {
-  compact: boolean
-  copyPosition: MotionValue<number>
-  preset: WorkCopyPreset
-}) {
-  const progress = useContext(WorkPillMotion)?.progress
-  const { copyStart } = getWorkOpeningTiming(compact)
-  const { headingEnd, paragraphStart, end } = workIntroCopyTiming
-  const [copyIndex, setCopyIndex] = useState(() => Math.round(copyPosition.get()))
-
-  useMotionValueEvent(copyPosition, 'change', (position) => setCopyIndex(Math.round(position)))
-
-  // The initial opening still gives the title and then the description their own beat.
-  const copy = useTransform(() => {
-    const travel = (progress?.get() ?? 0) * skillTravel
-
-    return clamp(travel - copyStart, 0, end)
-  })
-  const openingTitle = useTransform(copy, (travel) => clamp(travel / headingEnd))
-  const openingDescription = useTransform(copy, (travel) =>
-    clamp((travel - paragraphStart) / (end - paragraphStart)),
-  )
-  const visibility = useTransform(copy, (value) => (value > 0 ? 'visible' : 'hidden'))
-
-  return (
-    <motion.li className="skills-wheel-intro" data-wheel-static style={{ visibility }}>
-      {/* Reserve space for every category so the pill stays anchored during the turn. */}
-      {skills.map(({ name }, index) => (
-        <SkillsWheelCopy
-          key={name}
-          index={index}
-          active={copyIndex === index}
-          copyPosition={copyPosition}
-          openingTitle={openingTitle}
-          openingDescription={openingDescription}
-          preset={preset}
-        />
-      ))}
-    </motion.li>
-  )
-}
-
 export function SkillsScene() {
   const [intro, setIntro] = useState(0)
   const [pinned, setPinned] = useState(false)
@@ -377,11 +255,6 @@ export function SkillsScene() {
   const trigger = useRef<HTMLButtonElement | null>(null)
   const reduceMotion = useReducedMotion()
   const animated = pinned && !reduceMotion
-  const [copyPreset, setCopyPreset] = useState<WorkCopyPreset>('current')
-  const previewCopy =
-    process.env.NODE_ENV === 'development' &&
-    animated &&
-    new URLSearchParams(window.location.search).has('work-copy-preview')
   const wheel = useRef<HTMLUListElement>(null)
   const projects = useRef<HTMLDivElement>(null)
   const pendingCategoryFocus = useRef<number | null>(null)
@@ -391,14 +264,6 @@ export function SkillsScene() {
   const workProgress = useContext(WorkPillMotion)?.progress
   const skillFrame = useTransform(() => getSkillFrame(workProgress?.get() ?? 0))
   const projectPosition = useTransform(skillFrame, (frame) => frame.projectPosition)
-  const copyPosition = useTransform(skillFrame, ({ entrance, ringPosition }) => {
-    if (!entrance || entrance.index === 0) return ringPosition
-
-    // Use the lift's scene phase so a wheel angle correction cannot rush the text.
-    const turn = clamp((entrance.phase - copyTurnStart) / (1 - copyTurnStart))
-
-    return entrance.index - 1 + turn
-  })
   const categoryTitleSweep = useMotionValue<CategoryTitleSweep>({
     stop: 0,
     fill: 0,
@@ -406,6 +271,8 @@ export function SkillsScene() {
   })
 
   useMotionValueEvent(projectPosition, 'change', (position) => {
+    if (!animationsEnabled) return
+
     const nearest = Math.round(position)
     if (Math.abs(position - nearest) < workStopTolerance) {
       categoryTitleSweep.set({ stop: nearest, fill: 0, complete: false })
@@ -453,7 +320,6 @@ export function SkillsScene() {
 
     if (!element || !animated) return
 
-    const intro = element.querySelector<HTMLElement>('[data-wheel-static]')
     const pills = Array.from(element.querySelectorAll<HTMLElement>('.skills-category-pill'))
     const projectDeck = projects.current
 
@@ -474,16 +340,12 @@ export function SkillsScene() {
         pill.style.setProperty('--work-pill-center-offset', `${pillCenterOffsets[index]}px`)
       })
 
-      if (stacked && performance && intro) {
+      if (stacked && performance) {
         const gap = parseFloat(getComputedStyle(performance).rowGap) || 0
-        const available = Math.max(
-          0,
-          performance.clientHeight - intro.offsetHeight - tallest - gap * 2,
-        )
+        const available = Math.max(0, performance.clientHeight - tallest - gap)
 
-        // Give the card 80% of its former slot and distribute the freed room
-        // outside the complete stack, rather than between its three elements.
-        performance.style.setProperty('--work-project-row-height', `${available * 0.8}px`)
+        // Center the card and pill together while leaving room around the stack.
+        performance.style.setProperty('--work-project-row-height', `${available * 0.68}px`)
       } else {
         performance?.style.removeProperty('--work-project-row-height')
       }
@@ -496,9 +358,7 @@ export function SkillsScene() {
       const contentBottom =
         stacked && projectDeck
           ? projectDeck.getBoundingClientRect().bottom - element.getBoundingClientRect().top
-          : intro
-            ? intro.offsetTop + intro.offsetHeight
-            : -Infinity
+          : -Infinity
       const upperClearance = center - contentBottom - 4
       let compactRadius = Math.max(80, orbitHeight * 0.6)
       const maximumRadius = (tallest + workPillClearance) * Math.SQRT2
@@ -527,7 +387,6 @@ export function SkillsScene() {
     const observer = new ResizeObserver(measure)
 
     observer.observe(element)
-    if (intro) observer.observe(intro)
     if (projectDeck) observer.observe(projectDeck)
     pills.forEach((pill) => observer.observe(pill))
 
@@ -542,7 +401,7 @@ export function SkillsScene() {
   const expansion = animated ? clamp((intro - revealStart) / (1 - revealStart)) : 1
   const titleFill = (line: number) =>
     ({
-      '--title-fill': `${animated ? clamp(intro / fillDuration - line) * 100 : 0}%`,
+      '--title-fill': `${animated && animationsEnabled ? clamp(intro / fillDuration - line) * 100 : 0}%`,
     }) as CSSProperties
   const openingRadius =
     expansion > 0 ? getPeriodOpening(expansion, portal.dot, portal.radius).innerRadius : 0
@@ -736,11 +595,6 @@ export function SkillsScene() {
                 selectSkill(next)
               }}
             >
-              <SkillsWheelIntro
-                compact={compactWheel}
-                copyPosition={copyPosition}
-                preset={previewCopy ? copyPreset : 'current'}
-              />
               {skills.map((skill, index) => (
                 <SkillCategoryPill
                   key={skill.name}
@@ -762,10 +616,6 @@ export function SkillsScene() {
         <div className="skills-fallback">
           {skills.map((skill, index) => (
             <section className="skills-pair" key={skill.name} aria-label={skill.name}>
-              <div className="skills-wheel-intro skills-fallback-copy">
-                <h3 className="skills-wheel-title">{skill.copy.title}</h3>
-                <p className="skills-wheel-description">{skill.copy.description}</p>
-              </div>
               <SkillProject index={index} active animated={false} onOpenProject={openProject} />
               <SkillCategoryPill
                 index={index}
@@ -784,7 +634,6 @@ export function SkillsScene() {
       {categoryIndex !== skills.length - 1 && (
         <span className="skills-index-portal" data-portal="about" aria-hidden="true" />
       )}
-      {previewCopy && <WorkCopyMotionPreview preset={copyPreset} onChange={setCopyPreset} />}
       <ProjectDialog
         project={openedProject}
         origin={projectOrigin}

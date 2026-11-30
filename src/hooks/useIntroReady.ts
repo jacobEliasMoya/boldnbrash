@@ -1,13 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 
 export const introCompleteEvent = 'portfolio:intro-complete'
 
 export function useIntroReady() {
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState(!animationsEnabled)
 
   useEffect(() => {
+    if (!animationsEnabled) return
+
     function complete() {
       setReady(true)
     }

@@ -4,7 +4,6 @@ import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   animate,
   cancelFrame,
-  easeOut,
   frame as motionFrame,
   motionValue,
   stagger,
@@ -27,7 +26,6 @@ import {
   experienceEnd,
   sectionScrollRanges,
   clamp,
-  getAboutParagraphProgress,
   getScrollSection,
   skillSegments,
   skillStart,
@@ -69,6 +67,7 @@ import {
   mobileHeaderRest,
   mobileHeaderEntered,
 } from '@/hooks/useHeaderEntrance'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 
 const scenes = [
   { id: 'top', label: 'Home' },
@@ -76,6 +75,7 @@ const scenes = [
   { id: 'about', label: 'About' },
   { id: 'contact', label: 'Contact' },
 ]
+
 // Matching path commands let Motion gather both glyphs into the same point.
 const showcasePlayPath = 'M8 5.5 L18 12 L8 18.5 L8 5.5 M8 12 L8 12 L8 12 L8 12'
 const showcasePausePath = 'M9 6 L9 10 L9 14 L9 18 M15 6 L15 10 L15 14 L15 18'
@@ -104,7 +104,9 @@ const scrollLimits = {
   springVelocity: 8,
 } as const
 
-const heroRevealTravel = sceneStops[1] - heroWalkOutEnd
+// Without the hero effects, the first gesture can open Work immediately.
+const heroOpeningStart = animationsEnabled ? heroWalkOutEnd : sceneStops[0]
+const heroRevealTravel = sceneStops[1] - heroOpeningStart
 const workOpeningSecondsPerUnit = 0.72
 const wordmarkDropStart = -100
 
@@ -158,25 +160,13 @@ function dropIntroHeading(letters: HTMLElement[]) {
   ])
 }
 
-function positionAboutCopy(copy: HTMLElement | null | undefined, intro: number) {
-  if (!copy) return
-
-  // Make room as the first few words arrive. Use the same scroll clock as the word reveal.
-  const paragraph = getAboutParagraphProgress(intro)
-  const row = `${easeOut(clamp(paragraph / 0.25))}fr`
-
-  if (copy.style.getPropertyValue('--intro-paragraph-row') !== row) {
-    copy.style.setProperty('--intro-paragraph-row', row)
-  }
-}
-
 export function SceneSequence({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion()
   const introReady = useIntroReady()
   const clientReady = useClientReady()
   const headerEntrance = useHeaderEntrance(scenes.length)
-  const headerEntranceY = useMotionValue(-24)
-  const wordmarkEntranceY = useMotionValue(wordmarkDropStart)
+  const headerEntranceY = useMotionValue(animationsEnabled ? -24 : 0)
+  const wordmarkEntranceY = useMotionValue(animationsEnabled ? wordmarkDropStart : 0)
   const timeline = useMotionValue(0)
   const experienceProgress = useMotionValue(0)
   const experienceDock = useMotionValue<ExperienceDock | null>(null)
@@ -202,6 +192,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (
+      !animationsEnabled ||
       !enhanced ||
       !introReady ||
       reduceMotion ||
@@ -244,7 +235,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
 
   // Layout and floating copies share one entrance clock, so they cannot reset the liquid.
   useEffect(() => {
-    if (!clientReady) return
+    if (!animationsEnabled || !clientReady) return
 
     if (headerEntrance.mobile || reduceMotion) {
       headerEntranceY.jump(0)
@@ -417,7 +408,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
 
     const workOpeningRange = { start: skillTitleEnd, end: skillStart + workIntroSettle }
     const transitionRanges = [
-      { start: heroWalkOutEnd, end: sceneStops[1] },
+      { start: heroOpeningStart, end: sceneStops[1] },
       workOpeningRange,
       ...sceneStops.slice(2).map((end) => ({ start: end - 1, end })),
       { start: aboutIntroEnd, end: experienceStart },
@@ -735,7 +726,11 @@ export function SceneSequence({ children }: { children: ReactNode }) {
 
     // Route wheel and touch input through the same scene and project boundaries.
     function introTextReady(index: number) {
-      return media.matches || panels.current[index]?.hasAttribute('data-intro-drop-complete')
+      return (
+        !animationsEnabled ||
+        media.matches ||
+        panels.current[index]?.hasAttribute('data-intro-drop-complete')
+      )
     }
 
     function advanceInput(
@@ -761,7 +756,13 @@ export function SceneSequence({ children }: { children: ReactNode }) {
       if (target?.closest('dialog, input, textarea, select, [contenteditable="true"]')) return false
 
       const direction = Math.sign(pixels)
-      const introEnd = current === 1 ? skillTitleEnd : current === 2 ? aboutIntroEnd : null
+      const introEnd = animationsEnabled
+        ? current === 1
+          ? skillTitleEnd
+          : current === 2
+            ? aboutIntroEnd
+            : null
+        : null
 
       // Keep forward input from queuing a jump past the heading while it drops in.
       if (
@@ -962,8 +963,8 @@ export function SceneSequence({ children }: { children: ReactNode }) {
           (touchInput ? Math.abs(pixels) : Math.min(Math.abs(pixels), scrollLimits.wheelPixels)) *
           inputGain
       const limit =
-        direction > 0 && current === 0 && displayed < heroWalkOutEnd - 0.02
-          ? heroWalkOutEnd
+        direction > 0 && current === 0 && displayed < heroOpeningStart - 0.02
+          ? heroOpeningStart
           : sceneDuration
       // Limit queued timeline travel so a burst cannot leave a large catch-up after release.
       const lead = touchInput ? scrollLimits.touchClockLead : scrollLimits.wheelClockLead
@@ -1196,7 +1197,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
       const currentTime = toPlaybackTime(displayed)
       const targetTime = toPlaybackTime(requested)
       const difference = Math.abs(targetTime - currentTime)
-      const heroPlayback = Math.min(displayed, requested) < heroWalkOutEnd
+      const heroPlayback = Math.min(displayed, requested) < heroOpeningStart
       const workPlayback =
         Math.max(displayed, requested) >= skillStart &&
         Math.min(displayed, requested) <= skillStart + skillTravel
@@ -1348,45 +1349,47 @@ export function SceneSequence({ children }: { children: ReactNode }) {
         track.current.dataset.playbackTime = String(toPlaybackTime(progress))
       }
 
-      const exit = Math.max(
-        0,
-        Math.min(1, (progress - heroWalkOutStart) / (heroWalkOutEnd - heroWalkOutStart)),
-      )
-      const jakeTravel =
-        Math.min(progress, heroExitStart) + exit * (heroAnimationTravel - heroExitStart)
-      const jakeProgress = jakeTravel / heroAnimationTravel
-      const paragraph = Math.max(
-        0,
-        Math.min(1, (progress - heroFillEnd) / (heroParagraphEnd - heroFillEnd)),
-      )
-      const hero = panels.current[0]
-
-      if (jakeProgress !== lastJakeProgress || paragraph !== lastHeroParagraph) {
-        lastJakeProgress = jakeProgress
-        lastHeroParagraph = paragraph
-
-        if (hero) hero.dataset.jakeProgress = String(jakeProgress)
-
-        window.dispatchEvent(
-          new CustomEvent('portfolio:hero-progress', {
-            detail: { progress: jakeProgress, paragraph },
-          }),
+      if (animationsEnabled) {
+        const exit = Math.max(
+          0,
+          Math.min(1, (progress - heroWalkOutStart) / (heroWalkOutEnd - heroWalkOutStart)),
         )
-      }
+        const jakeTravel =
+          Math.min(progress, heroExitStart) + exit * (heroAnimationTravel - heroExitStart)
+        const jakeProgress = jakeTravel / heroAnimationTravel
+        const paragraph = Math.max(
+          0,
+          Math.min(1, (progress - heroFillEnd) / (heroParagraphEnd - heroFillEnd)),
+        )
+        const hero = panels.current[0]
 
-      const heroFill = Math.max(
-        0,
-        Math.min(1, (progress - heroAnimationTravel) / (heroFillEnd - heroAnimationTravel)),
-      )
+        if (jakeProgress !== lastJakeProgress || paragraph !== lastHeroParagraph) {
+          lastJakeProgress = jakeProgress
+          lastHeroParagraph = paragraph
 
-      if (hero && heroFill !== lastHeroFill) {
-        lastHeroFill = heroFill
-        hero.dataset.particleGather = String(heroFill)
-        hero.querySelectorAll<HTMLElement>('.hero-letter').forEach((letter, index, letters) => {
-          const letterFill = Math.max(0, Math.min(1, heroFill * letters.length - index))
+          if (hero) hero.dataset.jakeProgress = String(jakeProgress)
 
-          letter.style.setProperty('--letter-fill', `${letterFill * 100}%`)
-        })
+          window.dispatchEvent(
+            new CustomEvent('portfolio:hero-progress', {
+              detail: { progress: jakeProgress, paragraph },
+            }),
+          )
+        }
+
+        const heroFill = Math.max(
+          0,
+          Math.min(1, (progress - heroAnimationTravel) / (heroFillEnd - heroAnimationTravel)),
+        )
+
+        if (hero && heroFill !== lastHeroFill) {
+          lastHeroFill = heroFill
+          hero.dataset.particleGather = String(heroFill)
+          hero.querySelectorAll<HTMLElement>('.hero-letter').forEach((letter, index, letters) => {
+            const letterFill = Math.max(0, Math.min(1, heroFill * letters.length - index))
+
+            letter.style.setProperty('--letter-fill', `${letterFill * 100}%`)
+          })
+        }
       }
 
       const skillProgress = Math.max(0, Math.min(1, (progress - skillStart) / skillTravel))
@@ -1405,9 +1408,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
         ? Math.max(0, Math.min(1, (progress - sceneStops[2]) / (aboutIntroEnd - sceneStops[2])))
         : 0
 
-      if (aboutIntro !== lastAboutIntro) {
-        // Update the layout before measuring the period for the circular reveal below.
-        positionAboutCopy(aboutHeading, aboutIntro)
+      if (animationsEnabled && aboutIntro !== lastAboutIntro) {
         lastAboutIntro = aboutIntro
         window.dispatchEvent(new CustomEvent('portfolio:about-intro', { detail: aboutIntro }))
       }
@@ -1433,7 +1434,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
           index === 0
             ? 1
             : index === 1
-              ? Math.max(0, Math.min(1, (progress - heroWalkOutEnd) / heroRevealTravel))
+              ? Math.max(0, Math.min(1, (progress - heroOpeningStart) / heroRevealTravel))
               : Math.max(0, Math.min(1, progress - sceneStops[index] + 1))
 
         if (index > 0 && (reveal === 0 || reveal === 1)) {
@@ -1703,7 +1704,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
       ) {
         const node = track.current
 
-        // Skip the reading distance, then use the same circular expansion as a scroll.
+        // Seek to the end of the intro, then use the same circular expansion as a scroll.
         goTo(index, true, aboutIntroEnd)
         const start = window.scrollY + node.getBoundingClientRect().top
         const distance =
@@ -2085,7 +2086,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
           <motion.div
             className={`site-header tone-${headerTone}`}
             initial={false}
-            animate={clientReady ? { opacity: introReady ? 1 : 0 } : undefined}
+            animate={animationsEnabled && clientReady ? { opacity: introReady ? 1 : 0 } : undefined}
             style={clientReady ? { y: headerEntranceY } : undefined}
             transition={{
               duration: reduceMotion || headerEntrance.mobile ? 0 : 0.7,
@@ -2105,7 +2106,7 @@ export function SceneSequence({ children }: { children: ReactNode }) {
                 aria-label="Jacob Moya home"
                 initial={false}
                 animate={
-                  clientReady
+                  animationsEnabled && clientReady
                     ? headerEntrance.mobile
                       ? introReady
                         ? mobileHeaderEntered
@@ -2133,15 +2134,15 @@ export function SceneSequence({ children }: { children: ReactNode }) {
               {scenes.map((scene, index) => (
                 <motion.a
                   key={scene.id}
-                  whileHover={reduceMotion ? undefined : 'hover'}
-                  whileFocus={reduceMotion ? undefined : 'hover'}
+                  whileHover={animationsEnabled && !reduceMotion ? 'hover' : undefined}
+                  whileFocus={animationsEnabled && !reduceMotion ? 'hover' : undefined}
                   href={`#${scene.id}`}
                   data-liquid-header
                   aria-current={active === index ? 'location' : undefined}
                   aria-label={scene.id === 'top' ? 'Home' : undefined}
                   initial={false}
                   animate={
-                    clientReady
+                    animationsEnabled && clientReady
                       ? introReady
                         ? { opacity: 1, y: 0 }
                         : { opacity: 0, y: -12 }

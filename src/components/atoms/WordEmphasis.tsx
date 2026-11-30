@@ -1,9 +1,7 @@
 'use client'
 
 import { Fragment } from 'react'
-import { easeOut, motion, useReducedMotion, type MotionStyle } from 'motion/react'
-
-const wordEntrySteps = 3
+import { motion, useReducedMotion, type MotionStyle } from 'motion/react'
 
 export function getWordEmphasis(phase: number) {
   const lift = phase > 0 && phase < 1 ? Math.sin(Math.PI * phase) : 0
@@ -16,36 +14,8 @@ export function getWordEmphasis(phase: number) {
   }
 }
 
-function getWordRevealStyle(progress: number, wordIndex: number, wordCount: number) {
-  const phase = progress * (wordCount + wordEntrySteps) - wordIndex
-  const emphasis = getWordEmphasis(phase - wordEntrySteps)
-
-  if (phase >= wordEntrySteps) return emphasis
-
-  // Overlap the drops and let the emphasis pulse follow each landing.
-  const entry = Math.max(0, phase)
-
-  return {
-    ...emphasis,
-    opacity: Math.min(1, entry * 2),
-    y: -12 * (1 - easeOut(entry / wordEntrySteps)),
-  }
-}
-
-export function WordEmphasis({
-  text,
-  progress,
-  enabled = true,
-  scrollReveal = false,
-}: {
-  text: string
-  progress: number
-  enabled?: boolean
-  scrollReveal?: boolean
-}) {
+export function WordEmphasis({ text, progress }: { text: string; progress: number }) {
   const reducedMotion = useReducedMotion()
-
-  if (!enabled) return text
 
   const tokens = text.split(/(\s+)/)
   const wordCount = tokens.filter((token) => /\S/.test(token)).length
@@ -56,10 +26,9 @@ export function WordEmphasis({
 
     // The split keeps whitespace between words, including any leading space.
     const wordIndex = index / 2 - firstWord
-    const style: MotionStyle & { '--word-emphasis': string } =
-      scrollReveal && !reducedMotion
-        ? getWordRevealStyle(progress, wordIndex, wordCount)
-        : getWordEmphasis(reducedMotion ? 0 : progress * wordCount - wordIndex)
+    const style: MotionStyle & { '--word-emphasis': string } = getWordEmphasis(
+      reducedMotion ? 0 : progress * wordCount - wordIndex,
+    )
 
     return (
       <motion.span key={index} className="word-emphasis" style={style}>

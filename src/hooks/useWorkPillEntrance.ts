@@ -18,7 +18,6 @@ import {
 import {
   clamp,
   getSkillFrame,
-  getWorkOpeningTiming,
   skillTravel,
   workProjectTravel,
 } from '@/components/organisms/skillsTimeline'
@@ -45,15 +44,12 @@ export function useWorkPillEntrance(
 
     if (!animated || !browser || !stage || !projectSlot || !progress || !dock) return
 
-    const { projectStart } = getWorkOpeningTiming(compact)
     const pills = Array.from(browser.querySelectorAll<HTMLElement>('.skills-category-pill'))
-    const intro = browser.querySelector<HTMLElement>('[data-wheel-static]')
     const viewport = window.visualViewport
     let active: HTMLElement | undefined
     let inset = 0
     let stageBounds: DOMRect | undefined
     let slotBounds: DOMRect | undefined
-    let headingBounds: DOMRect | undefined
     let boxes: {
       width: number
       height: number
@@ -93,7 +89,7 @@ export function useWorkPillEntrance(
       const next = Math.ceil(projectPosition)
       const travel =
         next === 0
-          ? clamp((position * skillTravel - projectStart) / workProjectTravel)
+          ? clamp((position * skillTravel) / workProjectTravel)
           : clamp(
               (projectPosition - (next - 1) - cardHandoffStart) /
                 (cardHandoffEnd - cardHandoffStart),
@@ -141,7 +137,6 @@ export function useWorkPillEntrance(
       }
 
       const slot = slotBounds
-      const heading = headingBounds
       const rest = stageBounds.right - slot.right
       const entryFloor = stageBounds.width + stageBounds.left
       const { y, release } = getPillLift(
@@ -152,19 +147,6 @@ export function useWorkPillEntrance(
       )
 
       card.style.transform = `translateX(${rest - y}px)`
-
-      // Keep the side pull inside the project gutters when the heading sits above it.
-      const stacked =
-        heading &&
-        heading.bottom <= slot.top &&
-        heading.left < slot.right &&
-        heading.right > slot.left
-      const shoulderBounds = stacked
-        ? {
-            start: Math.max(heading.bottom + 4, slot.top - 12) - stageBounds.top,
-            end: slot.bottom + 12 - stageBounds.top,
-          }
-        : undefined
 
       const shape = getExperienceDock(
         {
@@ -179,7 +161,6 @@ export function useWorkPillEntrance(
         stageBounds.height,
         release,
         'project',
-        shoulderBounds,
       )
 
       return shape
@@ -299,7 +280,6 @@ export function useWorkPillEntrance(
       const wheelBounds = browser.getBoundingClientRect()
       stageBounds = bounds
       slotBounds = projectSlot.getBoundingClientRect()
-      headingBounds = compact ? intro?.getBoundingClientRect() : undefined
       inset = parseFloat(getComputedStyle(stage).getPropertyValue('--frame-inset')) || 12
 
       boxes = pills.map((pill) => {
@@ -325,7 +305,6 @@ export function useWorkPillEntrance(
     observer.observe(stage)
     observer.observe(browser)
     observer.observe(projectSlot)
-    if (intro) observer.observe(intro)
     pills.forEach((pill) => observer.observe(pill))
     // Measure and update the shared clock before Motion renders its transforms.
     // Post-render handoffs exposed stale transforms for a frame when reversing.

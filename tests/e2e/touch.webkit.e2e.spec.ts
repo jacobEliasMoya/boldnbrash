@@ -513,9 +513,6 @@ test('long and short swipes advance one project and reverse across category gaps
     await expect(
       page.locator('.skills-project-deck[data-project-visible] article'),
     ).toHaveAttribute('id', next.id)
-    await expect(page.locator('.skills-wheel-title[aria-hidden=false]')).toHaveText(
-      skills[next.skillIndex].copy.title,
-    )
     await expect(activePill).toContainText(skills[next.skillIndex].name)
 
     if (next.skillIndex === 1) {
@@ -662,29 +659,22 @@ test('a forward drag leaves the final Skills project without snapping back', asy
   expect(await progress()).toBeGreaterThan(end + 0.02)
 })
 
-test('landscape Work aligns the intro with the focused pill below the navigation', async ({
-  page,
-}) => {
+test('landscape Work aligns the card and focused pill below the navigation', async ({ page }) => {
   await page.setViewportSize({ width: 750, height: 342 })
   await page.goto(`${baseURL}/#${projectStops[0].id}`)
 
-  const intro = page.locator('ul.skills-browser > li[data-wheel-static]:first-child')
   const pill = page.locator('.skills-category-pill[data-active]')
 
-  await expect(intro).toHaveCSS('opacity', '1')
   await expect(pill).toBeVisible()
   await expect(pill).not.toHaveAttribute('data-work-entering')
 
   const headerBounds = (await page.locator('.site-header').boundingBox())!
-  const introBounds = (await intro.boundingBox())!
   const projectBounds = (await page.locator('.skills-projects').boundingBox())!
   const pillBounds = (await pill.boundingBox())!
 
-  expect(introBounds.y - (headerBounds.y + headerBounds.height)).toBeGreaterThanOrEqual(24)
-  expect(projectBounds.y - (introBounds.y + introBounds.height)).toBeGreaterThanOrEqual(12)
-  expect(pillBounds.y).toBeGreaterThan(introBounds.y + introBounds.height)
+  expect(projectBounds.y).toBeGreaterThan(headerBounds.y + headerBounds.height)
+  expect(pillBounds.y).toBeGreaterThan(headerBounds.y + headerBounds.height)
   expect(pillBounds.x - (projectBounds.x + projectBounds.width)).toBeGreaterThanOrEqual(12)
-  expect(introBounds.x).toBeCloseTo(pillBounds.x, 1)
   expect(pillBounds.y + pillBounds.height).toBeLessThan(330)
 
   await page.screenshot({ path: test.info().outputPath('work-landscape.png'), scale: 'css' })

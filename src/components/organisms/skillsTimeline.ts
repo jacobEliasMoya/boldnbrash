@@ -3,11 +3,6 @@ import { experienceTravel } from './experienceTimeline'
 const skillCatalog = [
   {
     name: 'Frontend Development',
-    copy: {
-      title: 'One Build, Many Sites.',
-      description:
-        'I helped consolidate roughly 16 builds into one Astro build for 50+ state sites.',
-    },
     technologies: ['React', 'Next.js', 'TypeScript', 'Astro'],
     note: '',
     projects: [
@@ -35,10 +30,6 @@ const skillCatalog = [
   },
   {
     name: 'Headless CMS',
-    copy: {
-      title: 'Pages Editors Shape.',
-      description: 'I modeled content in Strapi so editors can build pages from reusable sections.',
-    },
     technologies: ['Strapi', 'GraphQL'],
     note: '',
     projects: [
@@ -53,11 +44,6 @@ const skillCatalog = [
   },
   {
     name: 'Backend & Dev Tools',
-    copy: {
-      title: 'Tools for the Terminal.',
-      description:
-        'I built a Go tool for working with Git and a Rust tool for gathering codebase context.',
-    },
     technologies: ['Go (Golang)', 'Rust'],
     note: '',
     projects: [
@@ -83,11 +69,6 @@ const skillCatalog = [
   },
   {
     name: '3D Development',
-    copy: {
-      title: 'A Ship From Scratch.',
-      description:
-        'I modeled a low-poly spaceship in Blender, shaping its silhouette with a few simple forms.',
-    },
     technologies: ['Blender', 'React Three Fiber'],
     note: '',
     projects: [
@@ -102,11 +83,6 @@ const skillCatalog = [
   },
   {
     name: 'AI & Agent Development',
-    copy: {
-      title: 'AI Without a Signal.',
-      description:
-        'I’m prototyping an offline assistant with Ollama and exploring how it can call local tools.',
-    },
     technologies: ['Ollama', 'Local models', 'Tool calling'],
     note: '',
     projects: [
@@ -122,11 +98,6 @@ const skillCatalog = [
   },
   {
     name: 'Design Systems & Accessibility',
-    copy: {
-      title: 'Parts That Fit.',
-      description:
-        'I built shared React components with themes, responsive layouts, and stronger contrast.',
-    },
     technologies: ['React', 'SCSS', 'Tailwind CSS', 'WCAG'],
     note: '',
     projects: [
@@ -144,11 +115,6 @@ const skillCatalog = [
   },
   {
     name: 'WordPress & PHP',
-    copy: {
-      title: 'Built Into WordPress.',
-      description:
-        'I wrote a reusable PHP reviews template and helped move a nonprofit site to WordPress.',
-    },
     technologies: ['WordPress', 'PHP', 'Gutenberg', 'Gravity Forms'],
     note: '',
     projects: [
@@ -176,11 +142,6 @@ const skillCatalog = [
   },
   {
     name: 'Python Automation',
-    copy: {
-      title: 'A Folder at a Time.',
-      description:
-        'I wrote Python tools to compress batches of images and add GPS metadata from folder names.',
-    },
     technologies: ['Python', 'Pillow', 'piexif', 'WebP'],
     note: '',
     projects: [
@@ -212,12 +173,10 @@ const workCategorySettle = workCategoryTravel + 0.8
 // Only the opening card needs extra travel. The later project intervals retain their spacing.
 export const workProjectTravel = 1.2
 
-// Reserve a reading beat between the heading and sentence on the opening scroll clock.
-export const workIntroCopyTiming = { headingEnd: 0.72, paragraphStart: 0.8, end: 1.6 }
-export const workIntroPillStart = workProjectTravel + workIntroCopyTiming.end
+export const workIntroPillStart = workProjectTravel
 export const workIntroSettle = workIntroPillStart + 0.65
 
-// Reserve time for the opening copy while keeping later project intervals intact.
+// Keep later project intervals intact after the opening card and pill settle.
 const workOpeningExtraTravel = workIntroSettle - workCategorySettle
 export const skillSegments = skills.map((skill, index) => ({
   start:
@@ -227,30 +186,17 @@ export const skillSegments = skills.map((skill, index) => ({
 }))
 export const skillTravel = skillSegments.reduce((sum, segment) => sum + segment.duration, 0)
 
-export function getWorkOpeningTiming(compact: boolean) {
-  // In the compact layout, the heading leads into the project beneath it.
-  const copyStart = compact ? 0 : workProjectTravel
-
-  return {
-    copyStart,
-    copyEnd: copyStart + workIntroCopyTiming.end,
-    projectStart: compact ? workIntroCopyTiming.end : 0,
-  }
-}
-
 export const heroFillEnd = 1
 export const heroParagraphEnd = heroFillEnd + 1.08
 export const heroWalkOutStart = heroParagraphEnd - 0.18
 export const heroWalkOutEnd = heroParagraphEnd + 0.14
 const skillIntroStart = heroWalkOutEnd + 0.4
 const introTitleTravel = 0.9
-const aboutParagraphTravel = 1.44
 const introPeriodTravel = 0.9
 export const skillTitleEnd = skillIntroStart + introTitleTravel
 export const skillStart = skillTitleEnd + introPeriodTravel
 const aboutStart = skillStart + skillTravel + 1
-export const aboutTitleEnd = aboutStart + introTitleTravel
-export const aboutIntroEnd = aboutTitleEnd + aboutParagraphTravel
+export const aboutIntroEnd = aboutStart + introTitleTravel
 export const experienceStart = aboutIntroEnd + introPeriodTravel
 export const experienceEnd = experienceStart + experienceTravel
 export const sceneStops = [0, skillIntroStart, aboutStart, experienceEnd + 1.65]
@@ -274,13 +220,8 @@ export function getScrollSection(position: number) {
 
 const skillIntroTravel = skillStart - skillIntroStart
 export const skillPeriodStartPortion = introTitleTravel / skillIntroTravel
-export const aboutTitleFillPortion = introTitleTravel / (aboutIntroEnd - aboutStart)
 
 export const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value))
-
-export function getAboutParagraphProgress(intro: number) {
-  return clamp((intro - aboutTitleFillPortion) / (1 - aboutTitleFillPortion))
-}
 
 export function getSkillPosition(progress: number) {
   const position = clamp(progress) * skillTravel
@@ -324,7 +265,7 @@ export function getSkillFrame(progress: number) {
   // Normalizing the scene clock can leave an exact stop a fraction short of its endpoint.
   const reachedStop = to.position - position <= Number.EPSILON * skillTravel
 
-  // The first category waits for the intro. Later turns use the category's lift window.
+  // The first category waits for the card. Later turns use the category's lift window.
   const entrance =
     next === 0
       ? {

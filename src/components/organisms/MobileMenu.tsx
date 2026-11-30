@@ -17,6 +17,8 @@ import {
   mobileHeaderEntered,
 } from '@/hooks/useHeaderEntrance'
 import { menuSocialStartOffset, ProfileLinks } from '@/components/molecules/ProfileLinks'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
+import { useClientReady } from '@/hooks/useClientReady'
 
 type Scene = { id: string; label: string }
 
@@ -48,6 +50,7 @@ export function MobileMenu({
   onNavigate: (index: number) => void
   onOpenChange: (open: boolean) => void
 }) {
+  const clientReady = useClientReady()
   const headerEntrance = useHeaderEntrance()
   const dialog = useRef<HTMLDialogElement>(null)
   const menuPanel = useRef<HTMLDivElement>(null)
@@ -171,7 +174,11 @@ export function MobileMenu({
 
       panelClip.set(`circle(${aperture.innerRadius}px at ${x}px ${y}px)`)
 
-      if (!numbersStarted.current && aperture.innerRadius >= firstNumberReach) {
+      if (
+        animationsEnabled &&
+        !numbersStarted.current &&
+        aperture.innerRadius >= firstNumberReach
+      ) {
         numbersStarted.current = true
         setEntrance('links')
       }
@@ -212,7 +219,11 @@ export function MobileMenu({
 
           if (entryRing.current) entryRing.current.style.visibility = 'hidden'
 
-          setEntrance((stage) => (stage === 'waiting' ? 'links' : stage))
+          setEntrance((stage) => {
+            if (!animationsEnabled) return 'liquid'
+
+            return stage === 'waiting' ? 'links' : stage
+          })
           setPhase('menu')
         },
       })
@@ -287,6 +298,13 @@ export function MobileMenu({
     }
 
     setHighlighted(index)
+
+    if (!animationsEnabled) {
+      beginNavigation(index, event.currentTarget)
+
+      return
+    }
+
     pendingLink.current = { index, link: event.currentTarget }
 
     if (filled.current === index && covered === index) {
@@ -354,7 +372,7 @@ export function MobileMenu({
   return (
     <>
       <BlendedLogo
-        enabled={introReady && reduceMotion === false}
+        enabled={clientReady && introReady && reduceMotion === false}
         ready={introReady}
         tone={tone}
         control
@@ -368,8 +386,10 @@ export function MobileMenu({
           aria-haspopup="dialog"
           aria-controls="mobile-menu"
           aria-expanded={open}
-          initial={mobileHeaderRest}
-          animate={introReady ? mobileHeaderEntered : mobileHeaderRest}
+          initial={animationsEnabled ? mobileHeaderRest : false}
+          animate={
+            animationsEnabled ? (introReady ? mobileHeaderEntered : mobileHeaderRest) : undefined
+          }
           transition={getMobileHeaderPop(headerEntrance.menuDelay, reduceMotion)}
           onAnimationComplete={() => {
             if (!introReady || !window.matchMedia('(max-width: 760px)').matches) return
@@ -581,8 +601,14 @@ export function MobileMenu({
                           <motion.span
                             key={String(contrast)}
                             className={contrast ? 'mobile-menu-number-contrast' : undefined}
-                            initial={reduceMotion ? false : menuPopStart}
-                            animate={entrance === 'waiting' ? menuPopStart : menuPopEnd}
+                            initial={reduceMotion || !animationsEnabled ? false : menuPopStart}
+                            animate={
+                              animationsEnabled
+                                ? entrance === 'waiting'
+                                  ? menuPopStart
+                                  : menuPopEnd
+                                : undefined
+                            }
                             transition={
                               reduceMotion
                                 ? { duration: 0 }
@@ -595,9 +621,13 @@ export function MobileMenu({
                       </span>
                       <motion.span
                         className="mobile-menu-label"
-                        initial={reduceMotion ? false : linkPopStart}
+                        initial={reduceMotion || !animationsEnabled ? false : linkPopStart}
                         animate={
-                          !reduceMotion && entrance === 'waiting' ? linkPopStart : linkPopEnd
+                          animationsEnabled
+                            ? !reduceMotion && entrance === 'waiting'
+                              ? linkPopStart
+                              : linkPopEnd
+                            : undefined
                         }
                         transition={{
                           type: 'spring',
@@ -624,7 +654,11 @@ export function MobileMenu({
                           className="mobile-menu-label-fill"
                           initial={false}
                           animate={
-                            highlighted === index && covered === index ? labelFill : labelFillRest
+                            animationsEnabled
+                              ? highlighted === index && covered === index
+                                ? labelFill
+                                : labelFillRest
+                              : undefined
                           }
                           transition={{
                             duration: reduceMotion ? 0 : 0.33,

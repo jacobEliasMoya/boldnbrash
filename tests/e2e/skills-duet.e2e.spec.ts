@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   aboutIntroEnd,
-  aboutTitleEnd,
+  experienceStart,
   projectStops,
   sceneStops,
   skillStart,
@@ -63,71 +63,33 @@ for (const viewport of [
 ]) {
   test.describe(`paired scroll ${viewport.width}`, () => {
     test.use({ viewport })
-    test('About paragraph drops in word by word as the visitor scrolls', async ({ page }) => {
+    test('About keeps its heading centered as the period opens into Experience', async ({
+      page,
+    }) => {
       await page.addInitScript(() => sessionStorage.setItem('portfolio:intro-seen', '1'))
       await page.goto(`${baseURL}/#about`)
       await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 15000 })
 
       const panel = page.locator('#about')
-      const paragraph = panel.locator('p.skills-intro')
-      const words = paragraph.locator('.word-emphasis')
+      const reveal = panel.locator('.about-reveal')
       const heading = panel.locator('.skills-heading h2')
       await expect(panel).toHaveAttribute('data-intro-drop-complete', '')
       await expect(heading).toBeInViewport()
-
-      const titleEnd = aboutTitleEnd
-      const wordTravel = (aboutIntroEnd - titleEnd) / ((await words.count()) + 3)
-      const visibleWords = () =>
-        words.evaluateAll((elements) =>
-          elements.flatMap((element, index) =>
-            Number(getComputedStyle(element).opacity) > 0 ? [index] : [],
-          ),
-        )
 
       const scene = (await panel.boundingBox())!
       const centered = (await heading.boundingBox())!
       const centerX = scene.x + scene.width / 2
       const centerY = scene.y + scene.height / 2
 
-      // The heading fills at the center, then lifts to make room for the paragraph.
       expect(Math.abs(centered.x + centered.width / 2 - centerX)).toBeLessThan(1)
       expect(Math.abs(centered.y + centered.height / 2 - centerY)).toBeLessThan(1)
-      await expect.poll(visibleWords).toEqual([])
-
-      await scrollToPhase(page, titleEnd - 0.1)
-      expect((await heading.boundingBox())!.y).toBeCloseTo(centered.y, 0)
-
-      await scrollToPhase(page, titleEnd + wordTravel * 1.65)
-      await expect.poll(visibleWords).toEqual([0, 1])
-      await expect(words.first()).not.toHaveCSS('transform', 'none')
-      await expect(words.first()).toHaveCSS('--word-emphasis', '0%')
-      await expect(panel.locator('.skills-title-fill').last()).toHaveCSS('--title-fill', '100%')
-      const lifting = (await heading.boundingBox())!
-      expect(lifting.y).toBeLessThan(centered.y - 2)
-
-      await scrollToPhase(page, titleEnd + wordTravel * 3.55)
-      await expect(words.first()).not.toHaveCSS('--word-emphasis', '0%')
-      await expect(words.last()).toHaveCSS('opacity', '0')
-
-      const playback = () =>
-        page.locator('.scene-track').getAttribute('data-playback-progress').then(Number)
-      const beforeWheel = await playback()
-
-      await page
-        .locator('.scene-track')
-        .dispatchEvent('wheel', { deltaY: 1800, bubbles: true, cancelable: true })
-      await expect.poll(playback).toBeGreaterThan(beforeWheel + 0.02)
-      expect(await playback()).toBeLessThan(beforeWheel + 0.13)
+      await expect(panel.locator('.skills-intro')).toHaveCount(0)
 
       await scrollToPhase(page, aboutIntroEnd + 0.03)
-      await expect(words.last()).toHaveCSS('opacity', '1')
-      await expect(words.last()).toHaveCSS('transform', 'none')
-      const settled = (await heading.boundingBox())!
-      const copy = (await paragraph.boundingBox())!
-      expect(settled.y).toBeLessThan(lifting.y - 2)
-      expect(Math.abs((settled.y + copy.y + copy.height) / 2 - centerY)).toBeLessThan(1)
+      await expect(panel.locator('.skills-title-fill').last()).toHaveCSS('--title-fill', '100%')
+      expect((await heading.boundingBox())!.y).toBeCloseTo(centered.y, 0)
 
-      // The circle still opens from the period after the heading has moved.
+      // The circle stays centered on the period during the reveal.
       const clipOffset = () =>
         panel.evaluate((section) => {
           const canvas = section.querySelector('.intro-period-reveal')!
@@ -145,8 +107,11 @@ for (const viewport of [
 
       await expect.poll(clipOffset).toBeLessThan(1)
 
-      await scrollToPhase(page, titleEnd - 0.1)
-      await expect.poll(visibleWords).toEqual([])
+      await scrollToPhase(page, experienceStart)
+      await expect(reveal).toHaveCSS('clip-path', 'none')
+
+      await scrollToPhase(page, aboutIntroEnd - 0.1)
+      await expect(reveal).toHaveCSS('clip-path', 'circle(0px)')
       expect((await heading.boundingBox())!.y).toBeCloseTo(centered.y, 0)
     })
 
@@ -221,11 +186,7 @@ for (const viewport of [
       const nextStop = skillStart + projectStops[1].position
       await scrollToPhase(page, firstStop)
       await expect(intro).toHaveAttribute('aria-hidden', 'true')
-      const categoryCopy = work.locator('.skills-wheel-intro')
-      await expect(categoryCopy.getByRole('heading')).toHaveText(skills[0].copy.title)
-      await expect(categoryCopy.locator('p[aria-hidden=false]')).toHaveText(
-        skills[0].copy.description,
-      )
+      await expect(work.locator('.skills-wheel-intro')).toHaveCount(0)
       const projectSlot = (await work.locator('.skills-projects').boundingBox())!
 
       const currentSkill = page.locator('.skills-category-pill[data-active]')
@@ -245,32 +206,10 @@ for (const viewport of [
 
       if (viewport.width > 900) {
         expect(left.x).toBeGreaterThan(right.x + right.width)
-
-        // Inactive copy can reserve height without widening the gap above the pill.
-        const descriptionToPill = await categoryCopy
-          .locator('p[aria-hidden=false]')
-          .evaluate((description) => {
-            const browser = description.closest('.skills-browser')!
-            const pill = browser.querySelector('.skills-category-pill[data-active]')!
-            const gap = parseFloat(getComputedStyle(browser).rowGap)
-
-            return (
-              pill.getBoundingClientRect().top - description.getBoundingClientRect().bottom - gap
-            )
-          })
-
-        expect(descriptionToPill).toBeGreaterThanOrEqual(-1)
-        expect(descriptionToPill).toBeLessThan(6)
       } else {
         expect(left.y).toBeGreaterThan(right.y + right.height)
 
-        const heading = (await page.locator('.skills-wheel-intro').first().boundingBox())!
-        const above = right.y - heading.y - heading.height
-        const below = left.y - right.y - right.height
-
-        // The subtitle's trailing line space needs a small optical correction.
-        expect(Math.abs(above + 4 - below)).toBeLessThan(2)
-        expect(Math.min(above, below)).toBeGreaterThan(16)
+        expect(left.y - right.y - right.height).toBeGreaterThan(16)
 
         const stage = (await page.locator('.skills-performance').boundingBox())!
         const reservedPillHeight = await page
@@ -278,7 +217,7 @@ for (const viewport of [
           .evaluate((stack) =>
             parseFloat(getComputedStyle(stack).getPropertyValue('--work-pill-row-height')),
           )
-        const stackCenter = (heading.y + left.y + reservedPillHeight) / 2
+        const stackCenter = (projectSlot.y + left.y + reservedPillHeight) / 2
 
         expect(Math.abs(stackCenter - stage.y - stage.height / 2)).toBeLessThan(2)
       }
@@ -325,10 +264,6 @@ for (const viewport of [
       await page.locator('.skills-performance').dispatchEvent('touchend')
       await scrollToPhase(page, nextStop)
       await expect(currentSkill).toContainText(skills[1].name)
-      await expect(categoryCopy.getByRole('heading')).toHaveText(skills[1].copy.title)
-      await expect(categoryCopy.locator('p[aria-hidden=false]')).toHaveText(
-        skills[1].copy.description,
-      )
       const newProjectSlot = (await work.locator('.skills-projects').boundingBox())!
       expect(newProjectSlot.height).toBeCloseTo(projectSlot.height, 1)
       expect(newProjectSlot.y).toBeCloseTo(projectSlot.y, 1)
@@ -384,11 +319,8 @@ test('reduced motion presents each skill beside its projects without hiding cont
   await expect(page.locator('.skills-performance')).toHaveCount(0)
   await expect(page.locator('.skills-pair')).toHaveCount(skills.length)
   await expect(page.locator('.skills-fallback article[aria-hidden="true"]')).toHaveCount(0)
-  await expect(page.locator('.skills-fallback .skills-wheel-title')).toHaveText(
-    skills.map(({ copy }) => copy.title),
-  )
-  await expect(page.locator('.skills-fallback .skills-wheel-description')).toHaveText(
-    skills.map(({ copy }) => copy.description),
+  await expect(page.locator('.skills-fallback .skill-project-title')).toHaveText(
+    skills.map(({ projects }) => projects[0].title),
   )
 })
 
@@ -417,9 +349,7 @@ test('period opening follows changes to the heading', async ({ page }) => {
     .toBeLessThan(0.5)
 })
 
-test('Work fills the departing pill and moves the title and description together', async ({
-  page,
-}) => {
+test('Work fills the departing pill during a category turn', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${baseURL}/#${projectStops[0].id}`)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 15000 })
@@ -452,95 +382,6 @@ test('Work fills the departing pill and moves the title and description together
     await scrollToPhase(page, end)
     await expect.poll(fills).toEqual(empty)
   }
-
-  const copy = page.locator('.skills-browser .skills-wheel-intro')
-  const activeTitle = copy.locator('h3[aria-hidden="false"]')
-  const activeDescription = copy.locator('p[aria-hidden="false"]')
-
-  const readCopy = () =>
-    copy.evaluate(async (intro) => {
-      await new Promise(requestAnimationFrame)
-      await new Promise(requestAnimationFrame)
-
-      function read(element: HTMLElement) {
-        const style = getComputedStyle(element)
-
-        return {
-          alpha: Number(style.opacity),
-          cropped: style.clipPath === 'none' ? 0 : parseFloat(style.clipPath.slice(6)),
-          y: new DOMMatrixReadOnly(style.transform).m42,
-        }
-      }
-
-      return {
-        height: intro.getBoundingClientRect().height,
-        titles: Array.from(intro.querySelectorAll('h3')).slice(0, 2).map(read),
-        paragraphs: Array.from(intro.querySelectorAll('p')).slice(0, 2).map(read),
-        pillTilt: new DOMMatrixReadOnly(
-          getComputedStyle(document.querySelector('.skills-category-pill')!).transform,
-        ).m23,
-      }
-    })
-
-  await scrollToPhase(page, first)
-  await expect(activeTitle).toHaveText(skills[0].copy.title)
-  await expect(activeDescription).toHaveText(skills[0].copy.description)
-  const opening = await readCopy()
-
-  // The copy already eases out during the lift, before the wheel turns sharply.
-  await scrollToPhase(page, first + (next - first) * 0.22)
-  const early = await readCopy()
-  expect(early.height).toBe(opening.height)
-  expect(early.titles).toEqual(early.paragraphs)
-  expect(early.titles[0].alpha).toBe(1)
-  expect(early.titles[0].cropped).toBeGreaterThan(20)
-  expect(early.titles[0].cropped).toBeLessThan(80)
-
-  const turns = [0.24, 0.28, 0.3, 0.31, 0.32, 0.34, 0.38, 0.42, 0.46].map(
-    (fraction) => first + (next - first) * fraction,
-  )
-  const forward = []
-
-  for (const position of turns) {
-    await scrollToPhase(page, position)
-    const pose = await readCopy()
-    expect(pose.height).toBe(opening.height)
-    expect(pose.titles).toEqual(pose.paragraphs)
-    forward.push(pose)
-  }
-
-  expect(
-    forward.some(
-      ({ titles, pillTilt }) =>
-        pillTilt > 0 && titles[0].cropped > 2 && titles[0].cropped < 98 && titles[0].y < -0.1,
-    ),
-  ).toBe(true)
-  expect(
-    forward.some(
-      ({ titles }) => titles[1].cropped > 2 && titles[1].cropped < 98 && titles[1].y < -0.1,
-    ),
-  ).toBe(true)
-
-  await scrollToPhase(page, next)
-  await expect(activeTitle).toHaveText(skills[1].copy.title)
-  await expect(activeDescription).toHaveText(skills[1].copy.description)
-  await expect(activeDescription).toHaveCSS('opacity', '1')
-
-  for (const [index, position] of [...turns.entries()].reverse()) {
-    await scrollToPhase(page, position)
-    const pose = await readCopy()
-    expect(pose.titles).toEqual(pose.paragraphs)
-    for (const [category, title] of pose.titles.entries()) {
-      expect(title.alpha).toBeCloseTo(forward[index].titles[category].alpha, 2)
-      expect(title.cropped).toBeCloseTo(forward[index].titles[category].cropped, 0)
-      expect(title.y).toBeCloseTo(forward[index].titles[category].y, 1)
-    }
-  }
-
-  await scrollToPhase(page, first)
-  await expect(activeTitle).toHaveText(skills[0].copy.title)
-  await expect(activeDescription).toHaveText(skills[0].copy.description)
-  await expect(activeDescription).toHaveCSS('opacity', '1')
 })
 
 test('desktop Work commits short wheel gestures in either direction', async ({ page }) => {

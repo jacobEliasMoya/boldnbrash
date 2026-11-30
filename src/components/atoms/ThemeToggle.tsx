@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { useIntroReady } from '@/hooks/useIntroReady'
+import { animationsEnabled } from '@/utilities/animationsEnabled'
 import {
   useHeaderEntrance,
   getMobileHeaderPop,
@@ -74,24 +75,28 @@ export function ThemeToggle({
     busy.current = false
   }
 
+  const entrance = animationsEnabled
+    ? {
+        initial:
+          headerEntrance.mobile && !inline ? mobileHeaderRest : { opacity: 0, y: inline ? 0 : -24 },
+        animate:
+          headerEntrance.mobile && !inline
+            ? { ...(introReady ? mobileHeaderEntered : mobileHeaderRest), y: 0 }
+            : { opacity: introReady ? 1 : 0, y: inline || introReady ? 0 : -24 },
+        transition: {
+          ...(headerEntrance.mobile && !inline
+            ? getMobileHeaderPop(headerEntrance.themeDelay, reduceMotion)
+            : { duration: headerEntrance.duration, ease: [0.22, 1, 0.36, 1] as const }),
+          ...(reduceMotion ? { duration: 0 } : {}),
+          delay: reduceMotion ? 0 : inline ? 0.12 : headerEntrance.themeDelay,
+        },
+      }
+    : {}
+
   return (
     <motion.button
       className="theme-toggle"
-      initial={
-        headerEntrance.mobile && !inline ? mobileHeaderRest : { opacity: 0, y: inline ? 0 : -24 }
-      }
-      animate={
-        headerEntrance.mobile && !inline
-          ? { ...(introReady ? mobileHeaderEntered : mobileHeaderRest), y: 0 }
-          : { opacity: introReady ? 1 : 0, y: inline || introReady ? 0 : -24 }
-      }
-      transition={{
-        ...(headerEntrance.mobile && !inline
-          ? getMobileHeaderPop(headerEntrance.themeDelay, reduceMotion)
-          : { duration: headerEntrance.duration, ease: [0.22, 1, 0.36, 1] as const }),
-        ...(reduceMotion ? { duration: 0 } : {}),
-        delay: reduceMotion ? 0 : inline ? 0.12 : headerEntrance.themeDelay,
-      }}
+      {...entrance}
       data-liquid-header
       type="button"
       aria-label="Night mode"

@@ -45,6 +45,8 @@ export default defineConfig({
   ],
   webServer: {
     command: process.env.PLAYWRIGHT_WEB_SERVER_COMMAND || 'npm run dev',
+    // The existing animation specs use the original animated experience.
+    env: { NEXT_PUBLIC_ENABLE_ANIMATIONS: 'true' },
     reuseExistingServer: true,
     url: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
   },
