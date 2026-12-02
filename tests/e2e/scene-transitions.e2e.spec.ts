@@ -41,6 +41,10 @@ async function moveToBoundary(page: Page, progress: number) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('portfolio-theme') === null)
+      localStorage.setItem('portfolio-theme', 'light')
+  })
   await page.goto(baseURL)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 15000 })
 })

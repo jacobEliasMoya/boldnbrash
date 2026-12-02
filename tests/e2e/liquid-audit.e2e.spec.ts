@@ -33,6 +33,7 @@ for (const width of [320, 390, 440, 1440]) {
     test(`liquid visual audit ${width} ${theme}`, async ({ page }) => {
       test.setTimeout(90000)
       await page.setViewportSize({ width, height: width > 900 ? 900 : 844 })
+      await page.addInitScript((value) => localStorage.setItem('portfolio-theme', value), theme)
       await page.goto(baseURL)
       const shot = async (name: string) =>
         page.screenshot({ path: test.info().outputPath(`${name}.png`) })
@@ -41,10 +42,7 @@ for (const width of [320, 390, 440, 1440]) {
         await shot('01-loader')
       }
       await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 20000 })
-      if (theme === 'dark') {
-        await page.getByRole('button', { name: 'Night mode', exact: true }).click()
-        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-      }
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await expect(page.getByRole('button', { name: 'Night mode', exact: true })).toHaveCSS(
         'opacity',
         '1',

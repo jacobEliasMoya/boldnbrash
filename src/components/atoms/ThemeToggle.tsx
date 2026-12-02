@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
+import { defaultPortfolioTheme } from './portfolioTheme'
 import { useIntroReady } from '@/hooks/useIntroReady'
 import {
   useHeaderEntrance,
@@ -22,6 +23,10 @@ function subscribe(onChange: () => void) {
 
 const toggleSpring = { type: 'spring' as const, stiffness: 340, damping: 26 }
 
+function isDarkTheme() {
+  return (document.documentElement.dataset.theme ?? defaultPortfolioTheme) === 'dark'
+}
+
 export function ThemeToggle({
   inline = false,
   linkCount,
@@ -30,11 +35,7 @@ export function ThemeToggle({
   linkCount?: number
 }) {
   const headerEntrance = useHeaderEntrance(linkCount)
-  const dark = useSyncExternalStore(
-    subscribe,
-    () => document.documentElement.dataset.theme === 'dark',
-    () => false,
-  )
+  const dark = useSyncExternalStore(subscribe, isDarkTheme, () => defaultPortfolioTheme === 'dark')
 
   const introReady = useIntroReady()
   const reduceMotion = useReducedMotion()
@@ -44,7 +45,7 @@ export function ThemeToggle({
   useEffect(() => () => pressScale.stop(), [pressScale])
 
   function toggleTheme() {
-    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+    const theme = isDarkTheme() ? 'light' : 'dark'
 
     document.documentElement.dataset.theme = theme
 

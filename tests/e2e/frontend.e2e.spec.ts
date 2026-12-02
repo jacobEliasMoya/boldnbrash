@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { heroWalkEnabled } from '../../src/components/atoms/spriteAssets'
 import { experienceRoles } from '../../src/components/organisms/experienceTimeline'
 import {
   heroFillEnd,
@@ -18,7 +19,11 @@ import {
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000'
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('portfolio:intro-seen', '1'))
+  await page.addInitScript(() => {
+    sessionStorage.setItem('portfolio:intro-seen', '1')
+    if (localStorage.getItem('portfolio-theme') === null)
+      localStorage.setItem('portfolio-theme', 'light')
+  })
 })
 
 test('reduced motion avoids loading the mini Jake sequence', async ({ page }) => {
@@ -37,7 +42,12 @@ test('reduced motion avoids loading the mini Jake sequence', async ({ page }) =>
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('Jake walks in with the particle effect disabled', async ({ page }) => {
+test('the hero keeps its watermark and gutters with particles disabled', async ({ page }) => {
+  const walkFrames: string[] = []
+
+  page.on('request', (request) => {
+    if (/\/images\/mini-jacob(?:-mobile)?\//.test(request.url())) walkFrames.push(request.url())
+  })
   await page.goto(baseURL)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 15000 })
   await expect(page.locator('.particle-logo')).toHaveCount(0)
@@ -45,11 +55,16 @@ test('Jake walks in with the particle effect disabled', async ({ page }) => {
   const watermark = await page.locator('#top').evaluate((hero) => {
     const backdrop = getComputedStyle(hero, '::before')
 
-    return { color: backdrop.backgroundColor, opacity: backdrop.opacity }
+    return backdrop.backgroundImage
   })
 
-  expect(watermark).toEqual({ color: 'rgb(56, 20, 255)', opacity: '0.09' })
-  await expect(page.locator('.hero-mark-animation')).toHaveAttribute('data-mode', 'idle')
+  expect(watermark).toContain('linear-gradient(')
+  if (heroWalkEnabled) {
+    await expect(page.locator('.hero-mark-animation')).toHaveAttribute('data-mode', 'idle')
+  } else {
+    await expect(page.locator('.hero-mini-jacob')).toHaveCSS('opacity', '0')
+    expect(walkFrames).toHaveLength(0)
+  }
   await page.setViewportSize({ width: 390, height: 844 })
 
   const mobileSize = await page
@@ -79,6 +94,24 @@ test('Hero copy fits within the section gutters on a narrow phone', async ({ pag
   })
   await page.evaluate(() => document.fonts.ready)
 
+  const headlineGutter = await page.locator('.hero-copy h1').evaluate((headline) => {
+    const bounds = headline.getBoundingClientRect()
+
+    return Math.min(
+      ...Array.from(headline.querySelectorAll('.hero-line'), (line) => {
+        const text = document.createRange()
+
+        text.selectNodeContents(line)
+
+        const ink = text.getBoundingClientRect()
+
+        return Math.min(ink.left - bounds.left, bounds.right - ink.right)
+      }),
+    )
+  })
+
+  expect(headlineGutter).toBeGreaterThanOrEqual(-0.5)
+
   const descriptionGutter = await page.locator('.hero-description').evaluate((description) => {
     const scene = description.closest('.hero-scene')!
     const sceneBounds = scene.getBoundingClientRect()
@@ -104,6 +137,7 @@ test('Hero copy fits within the section gutters on a narrow phone', async ({ pag
 test('Jake turns toward his travel direction and keeps his gait forward when scrolling reverses', async ({
   page,
 }) => {
+  test.skip(!heroWalkEnabled, 'Mini Jake’s hero walk is disabled')
   await page.goto(baseURL)
 
   const avatar = page.locator('.hero-mini-jacob')
@@ -139,7 +173,7 @@ test('Jake turns toward his travel direction and keeps his gait forward when scr
 test('large wheel bursts have a bounded queue and reverse immediately', async ({ page }) => {
   await page.goto(baseURL)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 10000 })
-  await expect(page.locator('.hero-mark-animation')).toHaveAttribute('data-mode', 'idle')
+  await expect(page.locator('#top')).toHaveAttribute('data-period-ready', 'true')
 
   const track = page.locator('.scene-track')
 
@@ -173,6 +207,7 @@ test('large wheel bursts have a bounded queue and reverse immediately', async ({
 })
 
 test('fast scrolling does not interrupt Jake’s automatic walk-in', async ({ page }) => {
+  test.skip(!heroWalkEnabled, 'Mini Jake’s hero walk is disabled')
   await page.goto(baseURL)
 
   const avatar = page.locator('.hero-mini-jacob')
@@ -210,6 +245,7 @@ test('fast scrolling does not interrupt Jake’s automatic walk-in', async ({ pa
 })
 
 test('Jake walks in automatically, then scroll plays his wave and exit', async ({ page }) => {
+  test.skip(!heroWalkEnabled, 'Mini Jake’s hero walk is disabled')
   await page.goto(baseURL)
 
   const mark = page.locator('.hero-mark-animation')
@@ -254,7 +290,7 @@ test('Jake walks in automatically, then scroll plays his wave and exit', async (
   await expect(mark).toHaveAttribute('data-mode', 'gone')
   await expect(avatar).toHaveCSS('opacity', '0')
   await expect(page.locator('#skills')).toHaveCSS('visibility', 'hidden')
-  await scrollTimeline(page, 0.8)
+  await scrollTimeline(page, 0.9)
   await expect(firstLetter).toHaveCSS('--letter-fill', '100%')
 
   const secondLine = page.locator('.hero-line').nth(1).locator('.hero-letter').first()
@@ -262,9 +298,7 @@ test('Jake walks in automatically, then scroll plays his wave and exit', async (
   await expect(secondLine).toHaveCSS('--letter-fill', '100%')
   await expect(page.locator('.hero-letter').last()).toHaveCSS('--letter-fill', '0%')
 
-  for (const selector of ['.hero-greeting', '.hero-greeting .name-pill', '.hero-description']) {
-    await expect(page.locator(selector)).toHaveCSS('background-image', 'none')
-  }
+  await expect(page.locator('.hero-description')).toHaveCSS('background-image', 'none')
 
   await scrollTimeline(page, 0.7)
   await expect(secondLine).toHaveCSS('--letter-fill', '0%')
@@ -378,43 +412,51 @@ test('outer liquid motion cannot shift content in desktop mobile testing', async
   expect(await snapshot()).toEqual(initial)
 })
 
-test('the liquid takes a gentle idle lap and yields to the pointer', async ({ page }) => {
+test('the liquid settles under a stationary pointer and responds to the next move', async ({
+  page,
+}) => {
   await page.goto(baseURL)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 10000 })
 
   const liquid = page.locator('.liquid-boundary')
 
   await page.mouse.move(1400, 450)
-  await expect(liquid).toHaveAttribute('data-mode', 'pointer')
-  await expect(liquid).toHaveAttribute('data-mode', 'idle', { timeout: 6000 })
-
-  const start = Number(await liquid.getAttribute('data-pull-position'))
-
-  await expect
-    .poll(async () => Math.abs(Number(await liquid.getAttribute('data-pull-position')) - start))
-    .toBeGreaterThan(15)
   await expect
     .poll(async () => Number(await liquid.getAttribute('data-pull-depth')))
     .toBeGreaterThan(15)
-  await page.mouse.move(700, 150)
+  // Wait past the old idle delay before checking that the contour has stopped.
+  await page.waitForTimeout(2700)
+  const path = liquid.locator('path')
+  const settled = await path.getAttribute('d')
+
+  await page.waitForTimeout(350)
   await expect(liquid).toHaveAttribute('data-mode', 'pointer')
+  await expect(path).toHaveAttribute('d', settled!)
+
+  await page.mouse.move(700, 14)
+  await expect(liquid).toHaveAttribute('data-edge', 'top')
+  await expect(path).not.toHaveAttribute('d', settled!)
 })
 
-test('the liquid still idles when the cursor leaves the visible page', async ({ page }) => {
+test('the liquid returns to the frame and stays still when the pointer leaves', async ({
+  page,
+}) => {
   await page.goto(baseURL)
   await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 10000 })
-  await page.mouse.move(1400, 450)
-  await page.locator('html').evaluate((element) => element.dispatchEvent(new Event('pointerleave')))
-
   const liquid = page.locator('.liquid-boundary')
+  const path = liquid.locator('path')
+  await expect(path).toHaveAttribute('d', /^M/)
+  const flat = await path.getAttribute('d')
 
-  await expect(liquid).toHaveAttribute('data-mode', 'idle', { timeout: 5000 })
-
-  const before = Number(await liquid.getAttribute('data-pull-position'))
-
+  await page.mouse.move(1400, 450)
   await expect
-    .poll(async () => Math.abs(Number(await liquid.getAttribute('data-pull-position')) - before))
-    .toBeGreaterThan(30)
+    .poll(async () => Number(await liquid.getAttribute('data-pull-depth')))
+    .toBeGreaterThan(15)
+  await page.locator('html').evaluate((element) => element.dispatchEvent(new Event('pointerleave')))
+  await expect(path).toHaveAttribute('d', flat!)
+
+  await page.waitForTimeout(2700)
+  await expect(path).toHaveAttribute('d', flat!)
 })
 
 test('the edge scroll pill seeks and carries its liquid with it', async ({ page }) => {
@@ -524,9 +566,9 @@ test('scenes open with scroll and close again in reverse', async ({ page }) => {
   await page.goto(baseURL)
   await expect(page).toHaveTitle(/Jacob Moya/)
   await expect(page.locator('.portfolio')).toHaveAttribute('data-enhanced', '')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
-    'Plan It. Build It. Launch It.',
-  )
+  const headline = page.getByRole('heading', { level: 1 })
+  await expect(headline).toHaveAccessibleName('I get curious & build.')
+  await expect(headline.locator('.hero-line')).toHaveCount(2)
   await expect(page.locator('#top')).toHaveAttribute('aria-hidden', 'false')
   await expect(page.locator('#top')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await expect(page.locator('#about')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
@@ -566,7 +608,11 @@ test('the Work reveal starts at the visible period on desktop and mobile', async
     await expect(page.locator('.hero-period-glyph')).toHaveCSS('--letter-fill', '100%')
 
     const bounds = (await period.boundingBox())!
-    const screenshot = await period.screenshot()
+    // Isolate the period's ink while preserving the surrounding layout.
+    const screenshot = await period.screenshot({
+      style:
+        '.hero-letter:not(.hero-period-glyph), .hero-description { visibility: hidden !important; }',
+    })
     const inkCenter = await page.evaluate(async (png) => {
       const image = new Image()
 
@@ -589,8 +635,7 @@ test('the Work reveal starts at the visible period on desktop and mobile', async
         bottom = -1
 
       for (let y = 0; y < image.height; y++) {
-        // Negative letter spacing can paint the preceding letter across the crop's left edge.
-        for (let x = Math.floor(image.width / 4); x < image.width; x++) {
+        for (let x = 0; x < image.width; x++) {
           const offset = (y * image.width + x) * 4
 
           if (data[offset] > 100 || data[offset + 1] > 100 || data[offset + 2] < 150) continue
@@ -650,7 +695,7 @@ test('section reveals remain partial until further scrolling and reverse with sc
 
   const description = page.locator('.hero-description')
   await expect(description).toHaveText(
-    'I turn thoughtful design into accessible interfaces and reusable systems.',
+    'I’m Jake, a software engineer. My work spans accessible web apps, shared component libraries, and command-line tools.',
   )
   const words = description.locator('.word-emphasis')
   const firstWordMiddle =

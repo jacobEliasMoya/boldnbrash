@@ -4,6 +4,8 @@ export const mobileSpriteQueries = [
 ]
 export const mobileSpriteMedia = mobileSpriteQueries.join(', ')
 
+export const heroWalkEnabled = false
+
 export const mobileLoaderAtlas = {
   src: '/images/mini-jacob-loader/mobile-atlas.webp?v=1',
   columns: 6,

@@ -154,7 +154,10 @@ for (const viewport of [
       page,
     }) => {
       test.setTimeout(60000)
-      await page.addInitScript(() => sessionStorage.setItem('portfolio:intro-seen', '1'))
+      await page.addInitScript(() => {
+        sessionStorage.setItem('portfolio:intro-seen', '1')
+        localStorage.setItem('portfolio-theme', 'light')
+      })
       await page.goto(`${baseURL}/#skills`)
       await expect(page.locator('.portfolio-loader')).toHaveCount(0, { timeout: 15000 })
 

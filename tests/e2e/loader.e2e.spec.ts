@@ -42,6 +42,7 @@ for (const width of [1440, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => localStorage.setItem('portfolio-theme', 'light'))
     await page.goto(baseURL)
 
     const loader = page.locator('.portfolio-loader')

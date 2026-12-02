@@ -6,7 +6,11 @@ import { LoaderProgress, loaderProgressDuration } from '@/components/atoms/Loade
 import { heroFrameCount } from '@/components/atoms/heroFrames'
 import { introCompleteEvent } from '@/hooks/useIntroReady'
 import { getPeriodOpening } from '@/components/atoms/periodOpening'
-import { mobileLoaderAtlas, mobileSpriteMedia } from '@/components/atoms/spriteAssets'
+import {
+  heroWalkEnabled,
+  mobileLoaderAtlas,
+  mobileSpriteMedia,
+} from '@/components/atoms/spriteAssets'
 import { useClientReady } from '@/hooks/useClientReady'
 
 const seenKey = 'portfolio:intro-seen'
@@ -180,10 +184,13 @@ export function PortfolioLoader({ playOnce = false }: { playOnce?: boolean }) {
         ? []
         : [
             '/jm-symbol.svg',
-            ...Array.from(
-              { length: heroFrameCount },
-              (_, index) => `/images/mini-jacob/frame-${String(index).padStart(3, '0')}.webp?v=3`,
-            ),
+            ...(heroWalkEnabled
+              ? Array.from(
+                  { length: heroFrameCount },
+                  (_, index) =>
+                    `/images/mini-jacob/frame-${String(index).padStart(3, '0')}.webp?v=3`,
+                )
+              : []),
           ].map((source) => {
             const image = new Image()
 

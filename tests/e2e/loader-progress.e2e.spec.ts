@@ -49,7 +49,7 @@ test('the loading pill grows with assets and stays in place when the period open
     finishAsset = resolve
   })
 
-  await page.route('**/mini-jacob/frame-015.webp*', async (route) => {
+  await page.route('**/mini-jacob-loader/frame-033.webp*', async (route) => {
     await heldAsset
     await route.continue()
   })

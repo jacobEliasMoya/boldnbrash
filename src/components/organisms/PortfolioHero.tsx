@@ -8,6 +8,7 @@ import {
   heroTextEntranceDuration,
 } from '@/components/atoms/heroFrames'
 import { WordEmphasis } from '@/components/atoms/WordEmphasis'
+import { heroWalkEnabled } from '@/components/atoms/spriteAssets'
 import { motion, useReducedMotion } from 'motion/react'
 import { useIntroReady } from '@/hooks/useIntroReady'
 import { useClientReady } from '@/hooks/useClientReady'
@@ -24,7 +25,8 @@ function subscribeMobile(onChange: () => void) {
 const entrance = { opacity: 0, y: 10 }
 const entered = { opacity: 1, y: 0 }
 const heroParticlesEnabled = false
-const headline = ['Plan It.', 'Build It.', 'Launch It'] as const
+const headline = ['I get curious', '& build'] as const
+const secondLineStart = heroHeadlineStart + 0.33
 
 function entranceTransition(delay: number, reduceMotion: boolean | null) {
   return {
@@ -55,7 +57,9 @@ function AnimatedLetters({
           <Fragment key={index}> </Fragment>
         ) : (
           <motion.span
-            className="hero-letter"
+            className={
+              index === 0 || text[index - 1] === ' ' ? 'hero-letter hero-word-start' : 'hero-letter'
+            }
             key={`${letter}-${index}`}
             initial={false}
             animate={clientReady ? (introReady ? entered : entrance) : undefined}
@@ -108,29 +112,19 @@ export function PortfolioHero() {
   return (
     <div className="hero-scene scene-content">
       <div className="hero-copy">
-        <motion.p
-          className="eyebrow hero-greeting"
-          initial={false}
-          animate={clientReady ? (introReady ? entered : entrance) : undefined}
-          transition={entranceTransition(0.82, reduceMotion)}
-        >
-          Hi, I’m <span className="name-pill">Jake</span>
-        </motion.p>
         <h1 aria-label={`${headline.join(' ')}.`}>
-          {headline.slice(0, -1).map((text, index) => (
-            <span key={text} className="hero-line">
-              <AnimatedLetters
-                text={text}
-                start={heroHeadlineStart + index * 0.33}
-                reduceMotion={reduceMotion}
-                introReady={introReady}
-              />{' '}
-            </span>
-          ))}
           <span className="hero-line">
             <AnimatedLetters
-              text={headline[2]}
-              start={1.64}
+              text={headline[0]}
+              start={heroHeadlineStart}
+              reduceMotion={reduceMotion}
+              introReady={introReady}
+            />{' '}
+          </span>
+          <span className="hero-line">
+            <AnimatedLetters
+              text={headline[1]}
+              start={secondLineStart}
               reduceMotion={reduceMotion}
               introReady={introReady}
             />
@@ -141,7 +135,7 @@ export function PortfolioHero() {
               initial={false}
               animate={clientReady ? (introReady ? entered : entrance) : undefined}
               transition={entranceTransition(
-                1.64 + headline[2].length * heroLetterStep,
+                secondLineStart + headline[1].length * heroLetterStep,
                 reduceMotion,
               )}
               onAnimationComplete={() => {
@@ -166,7 +160,7 @@ export function PortfolioHero() {
           transition={entranceTransition(2.18, reduceMotion)}
         >
           <WordEmphasis
-            text="I turn thoughtful design into accessible interfaces and reusable systems."
+            text="I’m Jake, a software engineer. My work spans accessible web apps, shared component libraries, and command-line tools."
             progress={paragraphProgress}
           />
         </motion.p>
@@ -175,7 +169,7 @@ export function PortfolioHero() {
         <HeroMark
           particlesEnabled={heroParticlesEnabled}
           entranceReady={mobile ? loaderReady && (navReady || !!reduceMotion) : undefined}
-          walkReady={!!introReady}
+          walkReady={heroWalkEnabled && !!introReady}
           onFormationComplete={mobile ? finishFormation : undefined}
         />
       </div>

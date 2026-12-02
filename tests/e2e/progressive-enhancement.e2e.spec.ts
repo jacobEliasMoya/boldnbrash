@@ -2,6 +2,26 @@ import { expect, test } from '@playwright/test'
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000'
 
+for (const width of [1440, 390]) {
+  test(`defaults to dark and remembers a light choice at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await page.goto(baseURL)
+
+    const root = page.locator('html')
+    const toggle = page.getByRole('button', { name: 'Night mode', exact: true })
+
+    await expect(root).toHaveAttribute('data-theme', 'dark')
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await toggle.click()
+    await expect(root).toHaveAttribute('data-theme', 'light')
+
+    await page.reload()
+    await expect(root).toHaveAttribute('data-theme', 'light')
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  })
+}
+
 test.describe('content without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
@@ -10,6 +30,7 @@ test.describe('content without JavaScript', () => {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(baseURL)
 
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       await expect(page.locator('html')).not.toHaveAttribute('data-js')
       await expect(page.locator('.portfolio-loader')).toBeHidden()
       await expect(page.locator('.portfolio')).not.toHaveAttribute('data-enhanced')
@@ -18,7 +39,6 @@ test.describe('content without JavaScript', () => {
       for (const selector of [
         '.site-header',
         '.wordmark',
-        '.hero-greeting',
         '.hero-description',
         '.hero-letter',
         '.hero-period',
