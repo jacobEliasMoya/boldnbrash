@@ -8,6 +8,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Project context
+
+Jacob moves between redesign experiments and the current portfolio. Before editing, check the active branch, worktree, and local changes against the requested version. When switching focus, preserve unfinished work and keep track of which version each preview shows. Carry a design decision into the application only when Jacob wants to adopt it.
+
+- `main` is the baseline for the current application.
+- `hero-redesign` explores the hero layout, a dark default theme, and reduced idle motion.
+- `design-toggle` explores simpler Work and About sections. Its `NEXT_PUBLIC_ENABLE_ANIMATIONS` flag controls decorative effects within that branch. Switching the flag leaves the layout and scene navigation in place.
+
+Consider [Material UI](https://mui.com/core/) for individual controls where it simplifies interaction or accessibility. The initial local trial used `IconButton` for copying the contact email and `Tooltip` for icon labels. Check what the target branch already includes. Preserve the portfolio's typography, colors, liquid frame, and Motion behavior.
+
 ## Animation consistency
 
 - Use Motion (`motion/react`) as the project standard for UI animations and transitions, including entrances, hover and focus feedback, pop-ins, reveals, and scroll smoothing.
